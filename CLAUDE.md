@@ -20,14 +20,14 @@ taken; update it when a PR is merged.
 ```bash
 # ai-server (build context is the repo root: ai-server/Dockerfile copies both folders)
 cd ai-server
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn main:app --reload --port 8001
 ruff check .
 python -m pytest -q
 
 # gymhub-mcp
 cd gymhub-mcp
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ruff check .
 python -m pytest -q
 ```
