@@ -20,7 +20,7 @@ Python 3.11 (pydantic 2.11 has no Python 3.14 wheels).
 cd ai-server
 cp .env.example .env     # see docs/environment.md
 python3.11 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn main:app --reload --port 8001
 ```
 
