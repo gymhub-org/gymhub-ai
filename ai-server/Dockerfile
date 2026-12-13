@@ -8,11 +8,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
+# Pick up Debian security fixes published after the base image was built (libc, openssl, zstd).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Dependencies first: this layer is cached until requirements.txt changes.
 COPY ai-server/requirements.txt ai-server/requirements.txt
-RUN pip install --no-cache-dir -r ai-server/requirements.txt
+# setuptools and wheel are build-time tools, not runtime deps; their vendored copies carry CVEs.
+RUN pip install --no-cache-dir -r ai-server/requirements.txt \
+    && pip uninstall -y setuptools wheel
 
 COPY ai-server/ ai-server/
 COPY gymhub-mcp/ gymhub-mcp/
