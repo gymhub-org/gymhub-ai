@@ -1,0 +1,41 @@
+# Build context is the repo root (docker build -f ai-server/Dockerfile .).
+# Keep it small and never ship secrets or dev-only files.
+
+.git
+.github
+.gitignore
+.gitattributes
+.claude
+.codex
+.agents
+.atl
+.idea
+.vscode
+
+# Secrets: only the example survives
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.env copy*
+
+# Python artifacts
+**/__pycache__
+**/*.py[cod]
+**/.venv
+**/venv
+**/.pytest_cache
+**/.ruff_cache
+**/*.egg-info
+.coverage*
+htmlcov
+
+# Tests and docs are not needed at runtime
+**/tests
+**/pytest.ini
+docs
+*.md
+AGENTS.md
+CLAUDE.md

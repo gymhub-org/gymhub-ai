@@ -39,8 +39,13 @@ Build from the repo root (the image needs both folders):
 
 ```bash
 docker build -f ai-server/Dockerfile -t gymhub-ai .
+docker run --rm -p 8000:8000 --env-file ai-server/.env gymhub-ai
+curl http://localhost:8000/health
 ```
 
+The container runs as uid 10001 and has a `HEALTHCHECK` on `/health`. Environment variables are
+listed in [`docs/environment.md`](docs/environment.md) (`GEMINI_API_KEY`, `SECRET_KEY`,
+`BACKEND_URL`, `FRONTEND_URL`, ...); never bake them into the image.
 ## Docs
 
 | File | Contents |
@@ -51,8 +56,28 @@ docker build -f ai-server/Dockerfile -t gymhub-ai .
 
 ## Branching and deploys
 
-Trunk-based on `main`: short branches → pull request → `main`. Production deploys only on a semver
-tag (CI/CD is pending).
+Trunk-based on `main`: short branches → pull request → `main`.
+
+| Event | Workflow | What happens |
+|---|---|---|
+| Pull request / push to `main` | `ci.yml` | Conventional Commits lint (PRs), ruff + pytest for both packages, Trivy filesystem scan (report only), Docker build without push |
+| Tag `vX.Y.Z` on `main` | `release.yml` | Tests, build, blocking Trivy image scan (CRITICAL/HIGH, unfixed ignored), push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`, GitHub Release with generated notes |
+
+There is no deploy step: Dokploy pulls the image by tag.
+
+### Cutting a release
+
+```bash
+git switch main && git pull
+git tag v1.2.3          # plain semver, on a commit that is in main
+git push origin v1.2.3
+```
+
+Bump rules are in [`CLAUDE.md`](CLAUDE.md). The first published package must be made public (or
+Dokploy given a GHCR token) once.
+
+`gymhub-mcp` has 7 known failing tests (old backend endpoints); CI deselects them explicitly by
+name, see `ci.yml`.
 
 ## License
 
