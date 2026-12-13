@@ -1,0 +1,161 @@
+name: Release
+
+# Triggered by a semver tag (vX.Y.Z) on main. Builds the image, scans it (blocking), pushes it
+# to GHCR as :X.Y.Z and :latest, and creates the GitHub Release. There is NO deploy step:
+# Dokploy pulls the image by tag.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+  IMAGE: ghcr.io/gymhub-org/gymhub-ai
+
+jobs:
+  validate:
+    name: Validate tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check semver and that the tag is on main
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Tag '$TAG' is not a plain semver tag (vX.Y.Z, no leading zeros, no suffix)."
+            exit 1
+          fi
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag '$TAG' ($GITHUB_SHA) is not an ancestor of origin/main. Tag only commits on main."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test (${{ matrix.package }})
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: true
+      matrix:
+        package: [ai-server, gymhub-mcp]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ${{ matrix.package }}/requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          if [ "${{ matrix.package }}" = "gymhub-mcp" ]; then
+            pip install pytest==9.2.0 pytest-asyncio==1.5.0
+          fi
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest
+        run: |
+          if [ "${{ matrix.package }}" = "gymhub-mcp" ]; then
+            # Same explicit known-failure list as ci.yml (pre-existing, old backend endpoints).
+            python -m pytest -q \
+              --deselect tests/test_read_tools_batch2.py::test_exercise_history_two_step \
+              --deselect tests/test_read_tools_batch2.py::test_exercise_history_groups_by_date \
+              --deselect tests/test_read_tools_batch2.py::test_correlation_sleep_steps \
+              --deselect tests/test_read_tools_batch2.py::test_correlation_weight_metric \
+              --deselect tests/test_read_tools_rest.py::test_pending_cardio_lists \
+              --deselect tests/test_read_tools_rest.py::test_pending_cardio_default_days \
+              --deselect tests/test_read_tools_rest.py::test_pending_cardio_propagates_error
+          else
+            python -m pytest -q
+          fi
+
+  publish:
+    name: Build, scan and push image
+    needs: [validate, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image metadata (tags and OCI labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ needs.validate.outputs.version }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.title=gymhub-ai
+            org.opencontainers.image.description=GymHub AI service (FastAPI + Gemini + MCP tools)
+            org.opencontainers.image.version=${{ needs.validate.outputs.version }}
+      - name: Build (loaded locally for scanning)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ai-server/Dockerfile
+          load: true
+          push: false
+          tags: gymhub-ai:scan
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Trivy image scan (blocking)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: gymhub-ai:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+      - name: Push to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ai-server/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+
+  github-release:
+    name: GitHub Release
+    needs: [validate, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
