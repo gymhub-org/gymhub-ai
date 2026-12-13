@@ -72,19 +72,7 @@ jobs:
         run: ruff check .
       - name: Pytest
         run: |
-          if [ "${{ matrix.package }}" = "gymhub-mcp" ]; then
-            # Same explicit known-failure list as ci.yml (pre-existing, old backend endpoints).
-            python -m pytest -q \
-              --deselect tests/test_read_tools_batch2.py::test_exercise_history_two_step \
-              --deselect tests/test_read_tools_batch2.py::test_exercise_history_groups_by_date \
-              --deselect tests/test_read_tools_batch2.py::test_correlation_sleep_steps \
-              --deselect tests/test_read_tools_batch2.py::test_correlation_weight_metric \
-              --deselect tests/test_read_tools_rest.py::test_pending_cardio_lists \
-              --deselect tests/test_read_tools_rest.py::test_pending_cardio_default_days \
-              --deselect tests/test_read_tools_rest.py::test_pending_cardio_propagates_error
-          else
-            python -m pytest -q
-          fi
+          python -m pytest -q
 
   publish:
     name: Build, scan and push image
