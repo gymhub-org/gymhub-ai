@@ -1,7 +1,14 @@
 ﻿"""Tests for MCP read tools migrated in batch 2 (workout / exercise / advanced tools)."""
 
+from datetime import datetime, timedelta, timezone
+
 import read_tools
 import write_tools
+
+
+def _day(days_ago: int) -> str:
+    """Date `days_ago` days back, so fixtures never age out of the tools' look-back window."""
+    return (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days_ago)).strftime("%Y-%m-%d")
 
 
 # ---------------------------------------------------------------------------
@@ -140,8 +147,8 @@ def test_workouts_in_period_empty(fake):
 def test_exercise_history_two_step(fake):
     fake.set("/exercises", [_exercise("ex-1", "Press Banca")])
     fake.set("/analytics/exercise-history/ex-1", [
-        {"date": "2026-06-20T18:00:00", "value": "80", "measurement": "kg"},
-        {"date": "2026-06-21T18:00:00", "value": "85", "measurement": "kg"},
+        {"date": _day(2) + "T18:00:00", "value": "80", "measurement": "kg"},
+        {"date": _day(1) + "T18:00:00", "value": "85", "measurement": "kg"},
     ])
     out = read_tools.get_exercise_history({"exercise_name": "banca", "days": 90}, "u", None)
     assert out["exercise"] == "Press Banca"
@@ -157,8 +164,8 @@ def test_exercise_history_not_found(fake):
 def test_exercise_history_groups_by_date(fake):
     fake.set("/exercises", [_exercise("ex-1", "Curl Biceps")])
     fake.set("/analytics/exercise-history/ex-1", [
-        {"date": "2026-06-20T18:00:00", "value": "30", "measurement": "kg"},
-        {"date": "2026-06-20T18:05:00", "value": "25", "measurement": "kg"},
+        {"date": _day(2) + "T18:00:00", "value": "30", "measurement": "kg"},
+        {"date": _day(2) + "T18:05:00", "value": "25", "measurement": "kg"},
     ])
     out = read_tools.get_exercise_history({"exercise_name": "curl", "days": 90}, "u", None)
     assert len(out["history"]) == 1
@@ -203,14 +210,14 @@ def test_weight_progress_passes_exercise_id(fake):
 
 def test_correlation_sleep_steps(fake):
     fake.set("/fitbit/sleep", [
-        {"date": "2026-06-19", "duration_ms": 7_200_000, "efficiency": 88},
-        {"date": "2026-06-20", "duration_ms": 6_000_000, "efficiency": 82},
-        {"date": "2026-06-21", "duration_ms": 8_000_000, "efficiency": 90},
+        {"date": _day(3), "duration_ms": 7_200_000, "efficiency": 88},
+        {"date": _day(2), "duration_ms": 6_000_000, "efficiency": 82},
+        {"date": _day(1), "duration_ms": 8_000_000, "efficiency": 90},
     ])
     fake.set("/fitbit/daily", [
-        {"date": "2026-06-19", "steps": 8000, "resting_heart_rate": 55},
-        {"date": "2026-06-20", "steps": 6000, "resting_heart_rate": 58},
-        {"date": "2026-06-21", "steps": 10000, "resting_heart_rate": 54},
+        {"date": _day(3), "steps": 8000, "resting_heart_rate": 55},
+        {"date": _day(2), "steps": 6000, "resting_heart_rate": 58},
+        {"date": _day(1), "steps": 10000, "resting_heart_rate": 54},
     ])
     out = read_tools.analyze_performance_correlation(
         {"metric1": "sleep_efficiency", "metric2": "steps", "days": 30}, "u", None
@@ -232,14 +239,14 @@ def test_correlation_insufficient_data(fake):
 
 def test_correlation_weight_metric(fake):
     fake.set("/weight", [
-        {"date": "2026-06-19", "weight_kg": 90.0},
-        {"date": "2026-06-20", "weight_kg": 89.5},
-        {"date": "2026-06-21", "weight_kg": 89.0},
+        {"date": _day(3), "weight_kg": 90.0},
+        {"date": _day(2), "weight_kg": 89.5},
+        {"date": _day(1), "weight_kg": 89.0},
     ])
     fake.set("/fitbit/sleep", [
-        {"date": "2026-06-19", "duration_ms": 7_200_000, "efficiency": 88},
-        {"date": "2026-06-20", "duration_ms": 7_000_000, "efficiency": 85},
-        {"date": "2026-06-21", "duration_ms": 7_500_000, "efficiency": 90},
+        {"date": _day(3), "duration_ms": 7_200_000, "efficiency": 88},
+        {"date": _day(2), "duration_ms": 7_000_000, "efficiency": 85},
+        {"date": _day(1), "duration_ms": 7_500_000, "efficiency": 90},
     ])
     out = read_tools.analyze_performance_correlation(
         {"metric1": "weight", "metric2": "sleep_duration", "days": 30}, "u", None
