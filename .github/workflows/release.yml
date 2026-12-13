@@ -1,7 +1,7 @@
 name: Release
 
 # Triggered by a semver tag (vX.Y.Z) on main. Builds the image, scans it (blocking), pushes it
-# to GHCR as :X.Y.Z and :latest, and creates the GitHub Release. There is NO deploy step:
+# to GHCR as :X.Y.Z and :production, and creates the GitHub Release. There is NO deploy step:
 # Dokploy pulls the image by tag.
 on:
   push:
@@ -112,7 +112,7 @@ jobs:
           images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=${{ needs.validate.outputs.version }}
-            type=raw,value=latest
+            type=raw,value=production
           labels: |
             org.opencontainers.image.title=gymhub-ai
             org.opencontainers.image.description=GymHub AI service (FastAPI + Gemini + MCP tools)

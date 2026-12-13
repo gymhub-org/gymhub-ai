@@ -61,7 +61,7 @@ Trunk-based on `main`: short branches → pull request → `main`.
 | Event | Workflow | What happens |
 |---|---|---|
 | Pull request / push to `main` | `ci.yml` | Conventional Commits lint (PRs), ruff + pytest for both packages, Trivy filesystem scan (report only), Docker build without push |
-| Tag `vX.Y.Z` on `main` | `release.yml` | Tests, build, blocking Trivy image scan (CRITICAL/HIGH, unfixed ignored), push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`, GitHub Release with generated notes |
+| Tag `vX.Y.Z` on `main` | `release.yml` | Tests, build, blocking Trivy image scan (CRITICAL/HIGH, unfixed ignored), push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:production`, GitHub Release with generated notes |
 
 There is no deploy step: Dokploy pulls the image by tag.
 

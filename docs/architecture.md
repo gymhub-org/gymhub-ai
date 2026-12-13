@@ -75,7 +75,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | Workflow | Trigger | Jobs |
 |---|---|---|
 | `.github/workflows/ci.yml` | PR to `main`, push to `main` | `commits` (commitlint, PRs only), `test` (matrix `ai-server` / `gymhub-mcp`: ruff + pytest on Python 3.11), `trivy-fs` (report only), `docker-build` (no push) |
-| `.github/workflows/release.yml` | tag `vX.Y.Z` | `validate` (semver + commit on `main`), `test`, `publish` (build, blocking Trivy scan CRITICAL/HIGH ignoring unfixed, push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`), `github-release` |
+| `.github/workflows/release.yml` | tag `vX.Y.Z` | `validate` (semver + commit on `main`), `test`, `publish` (build, blocking Trivy scan CRITICAL/HIGH ignoring unfixed, push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:production`), `github-release` |
 
 The image is built from the repo root (`ai-server/Dockerfile`, filtered by `.dockerignore`), runs as
 uid 10001 and exposes a `/health` `HEALTHCHECK`. Deployment is outside the pipeline: Dokploy pulls
