@@ -78,5 +78,4 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `.github/workflows/release.yml` | tag `vX.Y.Z` | `validate` (semver + commit on `main`), `test`, `publish` (build, blocking Trivy scan CRITICAL/HIGH ignoring unfixed, push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`), `github-release` |
 
 The image is built from the repo root (`ai-server/Dockerfile`, filtered by `.dockerignore`), runs as
-uid 10001 and exposes a `/health` `HEALTHCHECK`. Deployment is outside the pipeline: Dokploy pulls
-the image by tag. `gymhub-mcp` has 7 known failing tests, deselected by name in both workflows.
+uid 10001 and exposes a `/health` `HEALTHCHECK`. The release calls the Dokploy deploy webhook (`DOKPLOY_WEBHOOK_URL` repository secret) after publishing, so Dokploy pulls the new `:latest`. Images are multi-arch (linux/amd64 + linux/arm64; the VPS is ARM). `gymhub-mcp` has 7 known failing tests, deselected by name in both workflows.
