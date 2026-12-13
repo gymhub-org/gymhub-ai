@@ -4,8 +4,6 @@ import sys
 # Make the gymhub-mcp package modules importable (they are top-level scripts).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Safe defaults so importing models/database does not require a real database.
-os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("BACKEND_URL", "http://test-backend")
 os.environ.setdefault("GYMHUB_TOKEN", "test-token")
 
