@@ -74,8 +74,12 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `.github/workflows/ci.yml` | PR to `main`, push to `main` | `commits` (commitlint, PRs only), `test` (matrix `ai-server` / `gymhub-mcp`: ruff + pytest on Python 3.11), `trivy-fs` (report only), `docker-build` (no push) |
-| `.github/workflows/release.yml` | tag `vX.Y.Z` | `validate` (semver + commit on `main`), `test`, `publish` (build, blocking Trivy scan CRITICAL/HIGH ignoring unfixed, push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`), `github-release` |
+| `.github/workflows/ci.yml` | PR to `main` only | `changes` (path filter), `commits` (PRs only), `test` (one call per changed package: ruff + pytest on Python 3.11, uv), `trivy-fs` (report only), `docker` (build + Trivy image scan, report only; only when the Dockerfile or requirements change), `ci-ok` (aggregator, the single required check) |
+| `.github/workflows/release.yml` | tag `vX.Y.Z` | calls the org reusable `reusable-release-image.yml`: tag validation (no tests re-run), native amd64/arm64 builds with a blocking Trivy scan each, multi-arch manifest `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` + `:latest`, GitHub Release, Dokploy deploy |
+
+The jobs are thin callers of the reusable workflows in `gymhub-org/.github` (pinned to a commit SHA;
+see its `docs/ci-cd.md`). Nothing runs on pushes to `main`: `main` has a branch rule: pull request required, required check `ci-ok`, and branches must be up to date before merging.
+A PR only runs the packages it touches; workflow changes run both. Actions are kept up to date by Dependabot (`.github/dependabot.yml`, weekly).
 
 The image is built from the repo root (`ai-server/Dockerfile`, filtered by `.dockerignore`), runs as
-uid 10001 and exposes a `/health` `HEALTHCHECK`. The release calls the Dokploy deploy webhook (`DOKPLOY_WEBHOOK_URL` repository secret) after publishing, so Dokploy pulls the new `:latest`. Images are multi-arch (linux/amd64 + linux/arm64; the VPS is ARM). Both test suites run in full in CI and release (no deselected tests); `gymhub-mcp` fixtures use dates relative to today so they never age out of the tools' look-back windows.
+uid 10001 and exposes a `/health` `HEALTHCHECK`. The release calls the Dokploy deploy webhook (`DOKPLOY_WEBHOOK_URL` repository secret) after publishing, so Dokploy pulls the new `:latest`. Images are multi-arch (linux/amd64 + linux/arm64; the VPS is ARM). Both test suites run in full in CI (no deselected tests); `gymhub-mcp` fixtures use dates relative to today so they never age out of the tools' look-back windows.

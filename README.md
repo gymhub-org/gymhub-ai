@@ -60,8 +60,9 @@ Trunk-based on `main`: short branches → pull request → `main`.
 
 | Event | Workflow | What happens |
 |---|---|---|
-| Pull request / push to `main` | `ci.yml` | Conventional Commits lint (PRs), ruff + pytest for both packages, Trivy filesystem scan (report only), Docker build without push |
-| Tag `vX.Y.Z` on `main` | `release.yml` | Tests, build, blocking Trivy image scan (CRITICAL/HIGH, unfixed ignored), push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`, GitHub Release with generated notes |
+| Pull request to `main` | `ci.yml` | Conventional Commits lint, ruff + pytest only for the packages that changed, Trivy filesystem scan, and Docker build + Trivy image scan (report only) when the Dockerfile or requirements change; the `ci-ok` job aggregates them |
+| Push (merge) to `main` | — | Nothing: `main` has a branch rule: pull request required, required check `ci-ok`, and branches must be up to date before merging |
+| Tag `vX.Y.Z` on `main` | `release.yml` | No tests re-run (guaranteed by the branch rule), native amd64/arm64 builds with a blocking Trivy image scan each, publish `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest` as one multi-arch manifest, GitHub Release with generated notes |
 
 It then calls the Dokploy deploy webhook (`DOKPLOY_WEBHOOK_URL` repository secret) after publishing, so Dokploy pulls the new `:latest`. It sends a GitHub-style payload so the Dokploy deployment is titled `vX.Y.Z` instead of `NEW CHANGES`. Images are multi-arch (linux/amd64 + linux/arm64; the VPS is ARM).
 
@@ -76,8 +77,6 @@ git push origin v1.2.3
 Bump rules are in [`CLAUDE.md`](CLAUDE.md). The first published package must be made public (or
 Dokploy given a GHCR token) once.
 
-`gymhub-mcp` has 7 known failing tests (old backend endpoints); CI deselects them explicitly by
-name, see `ci.yml`.
 
 ## License
 

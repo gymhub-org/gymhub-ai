@@ -58,8 +58,8 @@ Trunk-based development on `main`.
 - Merges use `--no-ff` to preserve branch history. Never squash or rebase.
 - Branches are deleted after merge.
 - `main` is the only long-lived branch; versions are **semver tags only** (`vX.Y.Z`, no suffixes) on commits of `main`.
-- PR and merge to `main` run CI only (`.github/workflows/ci.yml`: lint, tests, Trivy fs, docker build without push).
-- Pushing a tag runs `.github/workflows/release.yml`: tests, blocking Trivy image scan, push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`, GitHub Release. It then calls the Dokploy deploy webhook (`DOKPLOY_WEBHOOK_URL` repository secret) after publishing, so Dokploy pulls the new `:latest`. Images are multi-arch (linux/amd64 + linux/arm64; the VPS is ARM).
+- CI (`.github/workflows/ci.yml`: lint, tests, Trivy fs, docker build without push when the image definition changes) runs only on PRs; merges to `main` run nothing, because `main` has a branch rule: pull request required, required check `ci-ok`, and branches must be up to date before merging.
+- Pushing a tag runs `.github/workflows/release.yml` (no tests re-run): native amd64/arm64 builds, blocking Trivy image scan, push `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` and `:latest`, GitHub Release. It then calls the Dokploy deploy webhook (`DOKPLOY_WEBHOOK_URL` repository secret) after publishing, so Dokploy pulls the new `:latest`. Images are multi-arch (linux/amd64 + linux/arm64; the VPS is ARM).
 
 ---
 
