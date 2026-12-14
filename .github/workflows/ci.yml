@@ -1,25 +1,24 @@
+# CI: runs only on pull requests to main. It never publishes anything.
+# Nothing runs on pushes to main: the branch rule on main (required check `ci-ok` and
+# "branches must be up to date before merging") guarantees every merged commit already passed
+# CI on top of the latest main. Images are built and published only by release.yml on a vX.Y.Z tag.
+# Only the final `ci-ok` job is a required status check; skipped jobs count as passed.
 name: CI
 
-# Runs on every pull request to main and on every push to main. It never publishes anything:
-# images are only pushed by release.yml on a semver tag. The push run on main is also the gate
-# for the release (release.yml checks that this workflow passed for the tagged SHA).
-# Only `ci-ok` is meant to be a required check: skipped jobs count as passed there.
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
-
-# Obsolete PR runs are cancelled; runs on main are never cancelled so every SHA keeps its CI.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+# A new push to the pull request cancels the previous, now obsolete, run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  # Decides which packages need work. Push to main and workflow changes run everything.
+  # Decides which jobs are needed from the files the pull request changes.
   changes:
     name: Detect changes
     runs-on: ubuntu-24.04
@@ -28,51 +27,52 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      ai_server: ${{ steps.flags.outputs.ai_server }}
-      mcp: ${{ steps.flags.outputs.mcp }}
-      docker: ${{ steps.flags.outputs.docker }}
+      code: ${{ steps.filter.outputs.code }}
+      docker: ${{ steps.filter.outputs.docker }}
       matrix: ${{ steps.flags.outputs.matrix }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+      # Every pattern of a filter must match (predicate-quantifier: every), so each multi-path
+      # filter is written as one brace pattern or as an include plus exclusions.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          predicate-quantifier: every
           filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
             workflows:
               - '.github/workflows/**'
             ai_server:
               - 'ai-server/**'
+              - '!**/*.md'
             mcp:
               - 'gymhub-mcp/**'
+              - '!**/*.md'
+            # The image contains both packages; it is rebuilt only when its definition or dependencies change.
+            docker:
+              - '{ai-server/Dockerfile,.dockerignore,ai-server/requirements*.txt,gymhub-mcp/requirements*.txt,.github/workflows/**}'
+
       - name: Compute flags
         id: flags
         env:
-          EVENT: ${{ github.event_name }}
           WORKFLOWS: ${{ steps.filter.outputs.workflows }}
           AI_SERVER: ${{ steps.filter.outputs.ai_server }}
           MCP: ${{ steps.filter.outputs.mcp }}
         run: |
-          if [ "$EVENT" = "push" ] || [ "$WORKFLOWS" = "true" ]; then
+          # A workflow change re-runs the checks of both packages.
+          if [ "$WORKFLOWS" = "true" ]; then
             AI_SERVER=true
             MCP=true
           fi
-          # The image contains both packages, so a change in either (or in the Dockerfile,
-          # which lives in ai-server/) rebuilds it.
-          DOCKER=false
-          if [ "$AI_SERVER" = "true" ] || [ "$MCP" = "true" ]; then DOCKER=true; fi
           MATRIX=$(jq -cn --arg a "$AI_SERVER" --arg m "$MCP" \
             '[(if $a == "true" then "ai-server" else empty end), (if $m == "true" then "gymhub-mcp" else empty end)]')
-          {
-            echo "ai_server=$AI_SERVER"
-            echo "mcp=$MCP"
-            echo "docker=$DOCKER"
-            echo "matrix=$MATRIX"
-          } >> "$GITHUB_OUTPUT"
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
 
   commits:
     name: Conventional Commits
-    if: github.event_name == 'pull_request'
-    uses: gymhub-org/.github/.github/workflows/reusable-conventional-commits.yml@3beb6e6addae18935aa108e36d6d38d3f65a3a20
+    uses: gymhub-org/.github/.github/workflows/reusable-conventional-commits.yml@3762bb6773dae527f1fd5b94ed438daad58e081d
     permissions:
       contents: read
 
@@ -84,7 +84,7 @@ jobs:
       fail-fast: false
       matrix:
         package: ${{ fromJSON(needs.changes.outputs.matrix) }}
-    uses: gymhub-org/.github/.github/workflows/reusable-python-checks.yml@3beb6e6addae18935aa108e36d6d38d3f65a3a20
+    uses: gymhub-org/.github/.github/workflows/reusable-python-checks.yml@3762bb6773dae527f1fd5b94ed438daad58e081d
     with:
       working-directory: ${{ matrix.package }}
       python-version: "3.11"
@@ -94,16 +94,19 @@ jobs:
 
   trivy-fs:
     name: Trivy filesystem scan
-    uses: gymhub-org/.github/.github/workflows/reusable-trivy-fs.yml@3beb6e6addae18935aa108e36d6d38d3f65a3a20
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: gymhub-org/.github/.github/workflows/reusable-trivy-fs.yml@3762bb6773dae527f1fd5b94ed438daad58e081d
     permissions:
       contents: read
       security-events: write
 
+  # Only when the image definition or its dependencies change; the release builds the real image.
   docker:
-    name: Docker
+    name: Docker build and Trivy image scan
     needs: changes
     if: needs.changes.outputs.docker == 'true'
-    uses: gymhub-org/.github/.github/workflows/reusable-docker-ci.yml@3beb6e6addae18935aa108e36d6d38d3f65a3a20
+    uses: gymhub-org/.github/.github/workflows/reusable-docker-ci.yml@3762bb6773dae527f1fd5b94ed438daad58e081d
     with:
       image-name: gymhub-ai
       context: .
@@ -111,21 +114,23 @@ jobs:
     permissions:
       contents: read
 
-  # The only check to require in branch protection. Skipped jobs are fine; failed or cancelled are not.
+  # Single required check: fails if any needed job failed or was cancelled; skipped jobs are fine.
   ci-ok:
-    name: CI OK
+    name: ci-ok
     if: always()
     needs: [changes, commits, test, trivy-fs, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Fail if any required job failed or was cancelled
+      - name: Fail if any needed job failed or was cancelled
         env:
-          NEEDS: ${{ toJSON(needs) }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if echo "$NEEDS" | jq -e '[.[].result] | any(. == "failure" or . == "cancelled")' >/dev/null; then
-            echo "::error::At least one CI job failed or was cancelled."
-            exit 1
-          fi
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "::error::At least one required job did not succeed."
+              exit 1
+            fi
+          done
