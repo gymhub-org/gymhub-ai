@@ -48,4 +48,6 @@ async def health():
         "status": "ok",
         "service": "gymhub-ai",
         "model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash") if configured else None,
+        "version": os.getenv("APP_VERSION") or "dev",
+        "commit": (os.getenv("GIT_COMMIT") or "local")[:7],
     }

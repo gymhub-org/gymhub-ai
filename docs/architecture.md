@@ -30,7 +30,7 @@ Chat persistence lives in the backend (`gymhub-backend`): see `app/routers/assis
 
 ## MCP Server (`gymhub-mcp/`)
 
-Model Context Protocol server launched as a subprocess by `ai-server` (one instance per chat request, stdio transport). Receives `GYMHUB_USER_ID`, `GYMHUB_TOKEN`, `BACKEND_URL`, and `AI_SERVER_URL` via environment variables injected at spawn time. Like the AI server, it reaches all data through the backend REST API.
+Model Context Protocol server launched as a subprocess by `ai-server` (one instance per chat request, stdio transport). Receives `GYMHUB_USER_ID`, `GYMHUB_TOKEN`, `BACKEND_URL`, and `AI_URL` (falls back to the deprecated `AI_SERVER_URL`) via environment variables injected at spawn time. Like the AI server, it reaches all data through the backend REST API.
 
 - **`server.py`** — FastMCP entry point, registers **27 tools** (20 read + 7 write).
 - **`read_tools.py`** — the read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access).

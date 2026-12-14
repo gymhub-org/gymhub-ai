@@ -3,7 +3,13 @@
 # chat.py spawns ../gymhub-mcp/server.py, so both folders keep their relative layout.
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
+# Build metadata reported by GET /health (set by release.yml).
+ARG APP_VERSION=dev
+ARG GIT_COMMIT=local
+
+ENV APP_VERSION=$APP_VERSION \
+    GIT_COMMIT=$GIT_COMMIT \
+    PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1

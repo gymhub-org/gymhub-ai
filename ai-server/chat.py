@@ -238,7 +238,11 @@ async def _generate(
             "GYMHUB_USER_ID": user.id,
             "GYMHUB_TOKEN": user.token,
             "BACKEND_URL": os.getenv("BACKEND_URL", "http://localhost:8000"),
-            "AI_SERVER_URL": os.getenv("AI_SERVER_URL", f"http://localhost:{os.getenv('PORT', '8001')}"),
+            "AI_URL": (
+                os.getenv("AI_URL")
+                or os.getenv("AI_SERVER_URL")  # deprecated name, kept for one release
+                or f"http://localhost:{os.getenv('PORT', '8001')}"
+            ),
         }
 
         client = _get_client()
