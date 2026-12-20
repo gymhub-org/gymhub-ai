@@ -62,6 +62,13 @@ def test_system_prompt_includes_memories_and_workouts():
     assert "Pecho" in prompt
 
 
+def test_system_prompt_mentions_google_health_and_reconnect():
+    prompt = chat._system_prompt("Iván", memories=[], recent_workouts=[])
+    assert "Google Health" in prompt
+    assert "reconnect_required" in prompt
+    assert "Fitbit" not in prompt
+
+
 # --------------------------------------------------------------------------
 # Backend-delegating helpers (use the fake backend fixture)
 # --------------------------------------------------------------------------

@@ -140,9 +140,9 @@ def sync_pending_cardio(args: dict, token: str) -> dict:
 
 
 def sync_fitbit_to_workout(args: dict, token: str) -> dict:
-    """Associate Fitbit activity data (calories, HR, AZM zones) with a specific workout."""
+    """Associate Google Health activity data (calories, HR, AZM zones) with a specific workout."""
     workout_id: str = args.get("workout_id", "")
-    data = backend_client.post(f"/workouts/{workout_id}/sync-fitbit")
+    data = backend_client.post(f"/workouts/{workout_id}/sync-health")
     if backend_client.is_error(data):
         return data
     fitbit = data.get("fitbit_data") or {}

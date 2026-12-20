@@ -96,7 +96,7 @@ def _volume_from_workouts(workouts_list: list) -> float:
 
 
 def get_workouts(args: dict, user_id: str, db) -> dict:
-    """Return recent workouts with exercise sets and Fitbit data."""
+    """Return recent workouts with exercise sets and health data (Google Health)."""
     days = int(args.get("days", 30))
     limit = int(args.get("limit", 20))
     cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
@@ -208,10 +208,10 @@ def get_weight_progress(args: dict, user_id: str, db) -> dict:
 
 
 def get_daily_health(args: dict, user_id: str, db) -> dict:
-    """Return Fitbit daily health data (steps, calories, active minutes, etc.)."""
+    """Return daily health data (steps, calories, active minutes, etc.)."""
     days = int(args.get("days", 14))
     cutoff = _days_cutoff_str(days)
-    data = backend_client.get("/fitbit/daily", {"days": days})
+    data = backend_client.get("/health/daily", {"days": days})
     if backend_client.is_error(data):
         return data
     rows = [d for d in data if str(d.get("date", "")) >= cutoff] if isinstance(data, list) else []
@@ -234,10 +234,10 @@ def get_pending_cardio(args: dict, user_id: str, db) -> dict:
 
 
 def get_sleep_logs(args: dict, user_id: str, db) -> dict:
-    """Return Fitbit sleep logs with duration, efficiency, and stage breakdown."""
+    """Return sleep logs with duration, efficiency, and stage breakdown."""
     days = int(args.get("days", 14))
     cutoff = _days_cutoff_str(days)
-    data = backend_client.get("/fitbit/sleep", {"days": days})
+    data = backend_client.get("/health/sleep", {"days": days})
     if backend_client.is_error(data):
         return data
     rows = [s for s in data if str(s.get("date", "")) >= cutoff] if isinstance(data, list) else []
@@ -363,7 +363,7 @@ def analyze_performance_correlation(args: dict, user_id: str, db) -> dict:
     def _get_series(metric: str) -> dict:
         series: dict = {}
         if metric in ("sleep_duration", "sleep_efficiency"):
-            data = backend_client.get("/fitbit/sleep", {"days": days})
+            data = backend_client.get("/health/sleep", {"days": days})
             if backend_client.is_error(data) or not isinstance(data, list):
                 return series
             for r in data:
@@ -379,7 +379,7 @@ def analyze_performance_correlation(args: dict, user_id: str, db) -> dict:
                     if eff is not None:
                         series[date] = float(eff)
         elif metric in ("resting_hr", "steps"):
-            data = backend_client.get("/fitbit/daily", {"days": days})
+            data = backend_client.get("/health/daily", {"days": days})
             if backend_client.is_error(data) or not isinstance(data, list):
                 return series
             field = "resting_heart_rate" if metric == "resting_hr" else "steps"
@@ -532,7 +532,7 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
     for w in workouts:
         total_duration += (_duration_min_from_workout(w) or 0)
 
-    sleep_data = backend_client.get("/fitbit/sleep", {"days": 7})
+    sleep_data = backend_client.get("/health/sleep", {"days": 7})
     sleep_rows = [
         s for s in (sleep_data if isinstance(sleep_data, list) else [])
         if s.get("efficiency") is not None
@@ -545,7 +545,7 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
         if sleep_rows else None
     )
 
-    health_data = backend_client.get("/fitbit/daily", {"days": 7})
+    health_data = backend_client.get("/health/daily", {"days": 7})
     health_rows = [
         r for r in (health_data if isinstance(health_data, list) else [])
         if (r.get("resting_heart_rate") or 0) > 0
@@ -643,7 +643,7 @@ def get_overtraining_risk_assessment(args: dict, user_id: str, db) -> dict:
             f"Aumento de volumen >20% ({previous_volume:.0f} → {recent_volume:.0f} kg)"
         )
 
-    health_data = backend_client.get("/fitbit/daily", {"days": days})
+    health_data = backend_client.get("/health/daily", {"days": days})
     health_rows = sorted(
         [r for r in (health_data if isinstance(health_data, list) else [])
          if (r.get("resting_heart_rate") or 0) > 0],
@@ -658,7 +658,7 @@ def get_overtraining_risk_assessment(args: dict, user_id: str, db) -> dict:
                 f"FC en reposo en aumento ({first_hr:.0f} → {last_hr:.0f} bpm)"
             )
 
-    sleep_data = backend_client.get("/fitbit/sleep", {"days": days})
+    sleep_data = backend_client.get("/health/sleep", {"days": days})
     sleep_rows = [
         s for s in (sleep_data if isinstance(sleep_data, list) else [])
         if s.get("efficiency") is not None
