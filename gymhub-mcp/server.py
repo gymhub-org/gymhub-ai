@@ -1,4 +1,4 @@
-"""GymHub MCP Server — exposes 27 tools (20 read + 7 write) over stdio."""
+"""GymHub MCP Server — exposes 35 tools (28 read + 7 write) over stdio."""
 
 import os
 from typing import Optional
@@ -171,6 +171,80 @@ def get_weight_logs(days: int = 90) -> dict:
     más los valores más recientes como campos de acceso rápido.
     """
     return read_tools.get_weight_logs({"days": days}, USER_ID, None)
+
+
+@mcp.tool()
+def get_workout_frequency(days: int = 90) -> dict:
+    """Número de entrenamientos por semana ISO (con semanas a cero), total y media semanal.
+
+    Úsalo para hablar de constancia: cuántas veces entrena por semana y si es regular.
+    days: ventana hacia atrás (1–3650).
+    """
+    return read_tools.get_workout_frequency({"days": days}, USER_ID, None)
+
+
+@mcp.tool()
+def get_volume_trend(days: int = 90) -> dict:
+    """Volumen total (kg) de cada sesión en orden cronológico, con total y sesión de mayor volumen.
+
+    Úsalo para ver si la carga de trabajo sube o baja con el tiempo.
+    days: ventana hacia atrás (1–3650).
+    """
+    return read_tools.get_volume_trend({"days": days}, USER_ID, None)
+
+
+@mcp.tool()
+def get_session_durations(days: int = 90) -> dict:
+    """Duración en minutos de cada sesión, con media, mínima y máxima.
+
+    Úsalo para responder cuánto suele durar el entrenamiento del usuario.
+    days: ventana hacia atrás (1–3650).
+    """
+    return read_tools.get_session_durations({"days": days}, USER_ID, None)
+
+
+@mcp.tool()
+def get_workout_detail(workout_id: str) -> dict:
+    """Detalle completo de un entrenamiento concreto: ejercicios, series, duración y datos Fitbit.
+
+    workout_id: id obtenido de get_workouts o get_workouts_in_period. Devuelve error si no existe
+    o no pertenece al usuario.
+    """
+    return read_tools.get_workout_detail({"workout_id": workout_id}, USER_ID, None)
+
+
+@mcp.tool()
+def list_muscles() -> dict:
+    """Lista los grupos musculares disponibles en GymHub (nombres exactos)."""
+    return read_tools.list_muscles({}, USER_ID, None)
+
+
+@mcp.tool()
+def list_exercises(muscle_name: Optional[str] = None) -> dict:
+    """Catálogo de ejercicios de GymHub agrupado por músculo.
+
+    muscle_name: filtro opcional por nombre de músculo (búsqueda parcial, sin distinguir mayúsculas).
+    Úsalo antes de recomendar o registrar ejercicios, para usar solo nombres que existen.
+    """
+    return read_tools.list_exercises({"muscle_name": muscle_name}, USER_ID, None)
+
+
+@mcp.tool()
+def get_exercise_media(exercise_name: str) -> dict:
+    """Vídeos tutoriales (YouTube) e imagen de un ejercicio, para enseñar la técnica.
+
+    exercise_name: búsqueda parcial por nombre. Devuelve error si el ejercicio no existe.
+    """
+    return read_tools.get_exercise_media({"exercise_name": exercise_name}, USER_ID, None)
+
+
+@mcp.tool()
+def get_my_exercise_requests() -> dict:
+    """Estado de los ejercicios o músculos que el usuario ha pedido añadir al catálogo.
+
+    Cada petición indica estado (pending/approved/rejected) y el motivo si fue rechazada.
+    """
+    return read_tools.get_my_exercise_requests({}, USER_ID, None)
 
 
 # ---------------------------------------------------------------------------

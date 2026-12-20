@@ -32,7 +32,7 @@ Chat persistence lives in the backend (`gymhub-backend`): see `app/routers/assis
 
 Model Context Protocol server launched as a subprocess by `ai-server` (one instance per chat request, stdio transport). Receives `GYMHUB_USER_ID`, `GYMHUB_TOKEN`, `BACKEND_URL`, and `AI_URL` (falls back to the deprecated `AI_SERVER_URL`) via environment variables injected at spawn time. Like the AI server, it reaches all data through the backend REST API.
 
-- **`server.py`** — FastMCP entry point, registers **27 tools** (20 read + 7 write).
+- **`server.py`** — FastMCP entry point, registers **35 tools** (28 read + 7 write).
 - **`read_tools.py`** — the read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access).
 - **`write_tools.py`** — the write tools (create/update workouts, sync Fitbit cardio, log weight, save/recall memory); all call the backend REST API via `backend_client`.
 
@@ -52,6 +52,14 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_workouts_in_period` | read | Detail workouts between two dates |
 | `get_user_profile` | read | Name, height, latest weight |
 | `get_weight_logs` | read | Weight and body fat history |
+| `get_workout_frequency` | read | Workouts per ISO week, total and weekly average |
+| `get_volume_trend` | read | Training volume (kg) per session over time |
+| `get_session_durations` | read | Session duration in minutes with avg/min/max |
+| `get_workout_detail` | read | One workout by id with sets and Fitbit data |
+| `list_muscles` | read | Muscle groups available in GymHub |
+| `list_exercises` | read | Exercise catalog grouped by muscle |
+| `get_exercise_media` | read | Tutorial videos and image of an exercise |
+| `get_my_exercise_requests` | read | Status of the user's catalog requests |
 | `get_goal_progress` | read | Active goals with current vs target value |
 | `analyze_performance_correlation` | read | Pearson r between two health/performance metrics |
 | `predict_performance_trend` | read | OLS linear trend for exercise performance |

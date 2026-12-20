@@ -9,6 +9,7 @@ compatibility with the server wrappers but are ignored.
 import re
 import statistics
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 import backend_client
 
@@ -16,6 +17,18 @@ import backend_client
 def _days_cutoff_str(days: int) -> str:
     """YYYY-MM-DD cutoff `days` days ago (UTC, naive)."""
     return (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)).strftime("%Y-%m-%d")
+
+
+MAX_DAYS = 3650
+
+
+def _bounded_days(args: dict, default: int) -> int:
+    """Read ``days`` from tool args and clamp it to [1, MAX_DAYS]."""
+    try:
+        days = int(args.get("days", default))
+    except (TypeError, ValueError):
+        days = default
+    return max(1, min(days, MAX_DAYS))
 
 
 def _parse_exercise_value(value_str: str) -> float:
@@ -686,3 +699,144 @@ def get_overtraining_risk_assessment(args: dict, user_id: str, db) -> dict:
             "avg_sleep_efficiency": round(avg_eff, 1) if avg_eff is not None else None,
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# Training analytics (workout frequency, volume trend, session durations)
+# ---------------------------------------------------------------------------
+
+
+def get_workout_frequency(args: dict, user_id: str, db) -> dict:
+    """Workouts per ISO week (zero-filled) plus total and weekly average."""
+    days = _bounded_days(args, 90)
+    data = backend_client.get("/analytics/workout-frequency", {"days": days})
+    if backend_client.is_error(data):
+        return data
+    weeks = [{"week": p.get("week"), "count": p.get("count", 0)}
+             for p in (data if isinstance(data, list) else [])]
+    total = sum(w["count"] for w in weeks)
+    avg = round(total / len(weeks), 1) if weeks else 0.0
+    return {"weeks": weeks, "total_workouts": total, "avg_per_week": avg, "period_days": days}
+
+
+def get_volume_trend(args: dict, user_id: str, db) -> dict:
+    """Total training volume (kg) per session, chronologically, with totals."""
+    days = _bounded_days(args, 90)
+    data = backend_client.get("/analytics/volume-trend", {"days": days})
+    if backend_client.is_error(data):
+        return data
+    sessions = [{"date": str(p.get("date", ""))[:10], "volume": p.get("volume", 0.0)}
+                for p in (data if isinstance(data, list) else [])]
+    peak = max(sessions, key=lambda s: s["volume"]) if sessions else None
+    return {
+        "sessions": sessions,
+        "total_volume": round(sum(s["volume"] for s in sessions), 1),
+        "max_session": peak,
+        "unit": "kg",
+        "period_days": days,
+    }
+
+
+def get_session_durations(args: dict, user_id: str, db) -> dict:
+    """Duration in minutes of each session, with average, min and max."""
+    days = _bounded_days(args, 90)
+    data = backend_client.get("/analytics/session-durations", {"days": days})
+    if backend_client.is_error(data):
+        return data
+    sessions = [{"date": str(p.get("date", ""))[:10], "duration_min": p.get("duration_min", 0.0)}
+                for p in (data if isinstance(data, list) else [])]
+    mins = [s["duration_min"] for s in sessions]
+    return {
+        "sessions": sessions,
+        "avg_min": round(sum(mins) / len(mins), 1) if mins else None,
+        "min_min": min(mins) if mins else None,
+        "max_min": max(mins) if mins else None,
+        "period_days": days,
+    }
+
+
+def get_workout_detail(args: dict, user_id: str, db) -> dict:
+    """Full detail of one workout by id (ids come from get_workouts)."""
+    workout_id = str(args.get("workout_id") or "").strip()
+    if not workout_id:
+        return {"error": "workout_id is required"}
+    w = backend_client.get(f"/workouts/{quote(workout_id, safe='')}")
+    if backend_client.is_error(w):
+        return w
+    fitbit = w.get("fitbit_data") or {}
+    fitbit_dict = None
+    if any(fitbit.get(k) for k in ("calories", "heart_rate_avg", "duration_ms", "distance_km")):
+        fitbit_dict = {k: fitbit.get(k) for k in
+                       ("calories", "heart_rate_avg", "distance_km", "azm_fat_burn", "azm_cardio", "azm_peak")}
+    start = w.get("start_time", "")
+    return {
+        "id": w.get("id"),
+        "title": w.get("title"),
+        "date": start[:16].replace("T", " ") if start else "",
+        "duration_min": _duration_min_from_workout(w),
+        "exercises": _group_sets(w),
+        "fitbit": fitbit_dict,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Exercise catalog
+# ---------------------------------------------------------------------------
+
+
+def list_muscles(args: dict, user_id: str, db) -> dict:
+    """Names of the muscle groups available in GymHub."""
+    data = backend_client.get("/muscles")
+    if backend_client.is_error(data):
+        return data
+    return {"muscles": [m.get("name") for m in (data if isinstance(data, list) else [])]}
+
+
+def list_exercises(args: dict, user_id: str, db) -> dict:
+    """Exercise catalog grouped by muscle, optionally filtered by muscle name (partial match)."""
+    muscle_filter = str(args.get("muscle_name") or "").strip().lower()
+    data = backend_client.get("/exercises")
+    if backend_client.is_error(data):
+        return data
+    by_muscle: dict = {}
+    total = 0
+    for ex in (data if isinstance(data, list) else []):
+        muscle = ((ex.get("muscle") or {}).get("name")) or "sin músculo"
+        if muscle_filter and muscle_filter not in muscle.lower():
+            continue
+        by_muscle.setdefault(muscle, []).append(ex.get("name"))
+        total += 1
+    return {"by_muscle": by_muscle, "total": total}
+
+
+def get_exercise_media(args: dict, user_id: str, db) -> dict:
+    """Tutorial video links and an image for an exercise (partial name match)."""
+    name = str(args.get("exercise_name") or "").strip()
+    if not name:
+        return {"error": "exercise_name is required"}
+    exercise_id, resolved = _find_exercise_by_name(name)
+    if not exercise_id:
+        return {"error": f"Exercise not found: {name}"}
+    media = backend_client.get(f"/exercises/{quote(str(exercise_id), safe='')}/media")
+    if backend_client.is_error(media):
+        return media
+    videos = [u for u in (media.get("video_url_1"), media.get("video_url_2")) if u]
+    return {"exercise": resolved, "videos": videos, "image_url": media.get("image_url")}
+
+
+def get_my_exercise_requests(args: dict, user_id: str, db) -> dict:
+    """Status of the exercises/muscles the user asked the admins to add."""
+    data = backend_client.get("/exercise-requests/my")
+    if backend_client.is_error(data):
+        return data
+    requests = []
+    for r in (data if isinstance(data, list) else []):
+        requests.append({
+            "id": r.get("id"),
+            "exercise_name": r.get("exercise_name"),
+            "muscle": ((r.get("muscle") or {}).get("name")) or r.get("muscle_name"),
+            "status": r.get("status"),
+            "rejection_reason": r.get("rejection_reason"),
+            "created_at": str(r.get("created_at", ""))[:10],
+        })
+    return {"requests": requests}
