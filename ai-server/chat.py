@@ -220,6 +220,33 @@ class ChatRequest(BaseModel):
     message: str
 
 
+# Variables the MCP subprocess may inherit besides the per-request ones. Anything
+# not listed here (SECRET_KEY, GEMINI_API_KEY, deploy hooks...) never reaches it.
+_MCP_INHERITED_ENV = (
+    "PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR",
+    "PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE",
+    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+    "SYSTEMROOT",
+)
+
+
+def _build_mcp_env(user: AuthUser) -> dict[str, str]:
+    """Explicit minimal environment for the MCP subprocess (no server secrets)."""
+    env = {k: os.environ[k] for k in _MCP_INHERITED_ENV if k in os.environ}
+    env.update({
+        "GYMHUB_USER_ID": user.id,
+        "GYMHUB_TOKEN": user.token,
+        "BACKEND_URL": os.getenv("BACKEND_URL", "http://localhost:8000"),
+        "AI_URL": (
+            os.getenv("AI_URL")
+            or os.getenv("AI_SERVER_URL")  # deprecated name, kept for one release
+            or f"http://localhost:{os.getenv('PORT', '8001')}"
+        ),
+    })
+    return env
+
+
 # ---------------------------------------------------------------------------
 # Streaming generator
 # ---------------------------------------------------------------------------
@@ -233,17 +260,7 @@ async def _generate(
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
         await asyncio.to_thread(_save_msg, user.token, "user", message)
 
-        mcp_env = {
-            **dict(os.environ),
-            "GYMHUB_USER_ID": user.id,
-            "GYMHUB_TOKEN": user.token,
-            "BACKEND_URL": os.getenv("BACKEND_URL", "http://localhost:8000"),
-            "AI_URL": (
-                os.getenv("AI_URL")
-                or os.getenv("AI_SERVER_URL")  # deprecated name, kept for one release
-                or f"http://localhost:{os.getenv('PORT', '8001')}"
-            ),
-        }
+        mcp_env = _build_mcp_env(user)
 
         client = _get_client()
 
