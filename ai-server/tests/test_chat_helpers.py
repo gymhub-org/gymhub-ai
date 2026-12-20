@@ -120,3 +120,37 @@ async def test_chat_no_gemini_key_503(async_client, test_user, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     resp = await async_client.post("/chat", headers=test_user["headers"], json={"message": "hola"})
     assert resp.status_code == 503
+
+
+# --------------------------------------------------------------------------
+# MCP subprocess environment (A-01)
+# --------------------------------------------------------------------------
+
+def test_mcp_env_does_not_leak_server_secrets(monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "super-secret")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-secret")
+    monkeypatch.setenv("DOKPLOY_WEBHOOK_URL", "https://example.test/hook")
+    user = SimpleNamespace(id="user-1", token="jwt-token")
+
+    env = chat._build_mcp_env(user)
+
+    assert "SECRET_KEY" not in env
+    assert "GEMINI_API_KEY" not in env
+    assert "DOKPLOY_WEBHOOK_URL" not in env
+    assert "super-secret" not in env.values()
+    assert "gemini-secret" not in env.values()
+
+
+def test_mcp_env_has_what_the_mcp_server_needs(monkeypatch):
+    monkeypatch.setenv("BACKEND_URL", "http://backend:8000")
+    monkeypatch.setenv("AI_URL", "http://ai:8001")
+    monkeypatch.setenv("PATH", "/usr/bin")
+    user = SimpleNamespace(id="user-1", token="jwt-token")
+
+    env = chat._build_mcp_env(user)
+
+    assert env["GYMHUB_USER_ID"] == "user-1"
+    assert env["GYMHUB_TOKEN"] == "jwt-token"
+    assert env["BACKEND_URL"] == "http://backend:8000"
+    assert env["AI_URL"] == "http://ai:8001"
+    assert env["PATH"] == "/usr/bin"
