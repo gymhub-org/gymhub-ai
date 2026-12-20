@@ -32,7 +32,7 @@ Chat persistence lives in the backend (`gymhub-backend`): see `app/routers/assis
 
 Model Context Protocol server launched as a subprocess by `ai-server` (one instance per chat request, stdio transport). Receives `GYMHUB_USER_ID`, `GYMHUB_TOKEN`, `BACKEND_URL`, and `AI_URL` (falls back to the deprecated `AI_SERVER_URL`) via environment variables injected at spawn time. Like the AI server, it reaches all data through the backend REST API.
 
-- **`server.py`** — FastMCP entry point, registers **35 tools** (28 read + 7 write).
+- **`server.py`** — FastMCP entry point, registers **36 tools** (28 read + 8 write).
 - **`read_tools.py`** — the read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access).
 - **`write_tools.py`** — the write tools (create/update workouts, sync Fitbit cardio, log weight, save/recall memory); all call the backend REST API via `backend_client`.
 
@@ -74,6 +74,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_memories` | write | Retrieve all stored memories |
 | `log_weight` | write | Log/update body weight for a date |
 | `delete_weight_log` | write | Delete a weight log entry |
+| `request_exercise` | write | Request a new exercise for the catalog (pending admin review) |
 | `set_goal` | write | Create/update a fitness goal (upsert by type) |
 | `log_nutrition` | write | Log a meal with foods and macros |
 | `log_mood_and_energy` | write | Log daily mood and energy (upsert by date) |
