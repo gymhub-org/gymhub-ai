@@ -24,9 +24,9 @@ mcp = FastMCP("gymhub-mcp")
 
 @mcp.tool()
 def get_workouts(days: int = 30, limit: int = 20) -> dict:
-    """Lista los entrenamientos recientes del usuario con ejercicios, series y datos de Fitbit.
+    """Lista los entrenamientos recientes del usuario con ejercicios, series y datos de salud (Google Health).
 
-    Devuelve título, fecha, duración, ejercicios agrupados con sus series y métricas Fitbit
+    Devuelve título, fecha, duración, ejercicios agrupados con sus series y métricas de salud
     (calorías, FC media, zonas AZM). Útil para responder preguntas sobre sesiones recientes.
     """
     return read_tools.get_workouts({"days": days, "limit": limit}, USER_ID, None)
@@ -90,7 +90,7 @@ def get_weight_progress(exercise_name: str, days: int = 60) -> dict:
 
 @mcp.tool()
 def get_daily_health(days: int = 14) -> dict:
-    """Datos diarios de actividad Fitbit: pasos, calorías, FC en reposo, pisos y minutos activos.
+    """Datos diarios de actividad (Google Health): pasos, calorías, FC en reposo, pisos y minutos activos.
 
     Incluye promedios de pasos y calorías del periodo.
     Útil para responder preguntas sobre actividad general o comparar días.
@@ -112,7 +112,7 @@ def get_pending_cardio() -> dict:
 
 @mcp.tool()
 def get_sleep_logs(days: int = 14) -> dict:
-    """Registros de sueño de Fitbit: duración, eficiencia y etapas (deep, REM, light, awake).
+    """Registros de sueño (Google Health): duración, eficiencia y etapas (deep, REM, light, awake).
 
     Solo incluye el sueño principal de cada noche (is_main_sleep=True).
     Devuelve también promedios de duración y eficiencia del periodo.
@@ -205,7 +205,7 @@ def get_session_durations(days: int = 90) -> dict:
 
 @mcp.tool()
 def get_workout_detail(workout_id: str) -> dict:
-    """Detalle completo de un entrenamiento concreto: ejercicios, series, duración y datos Fitbit.
+    """Detalle completo de un entrenamiento concreto: ejercicios, series, duración y datos de salud.
 
     workout_id: id obtenido de get_workouts o get_workouts_in_period. Devuelve error si no existe
     o no pertenece al usuario.
@@ -288,7 +288,7 @@ def add_set_to_workout(
     """Añade un set a un workout existente sin eliminar los sets actuales.
 
     Lee el workout del backend, añade el nuevo set al final y envía el PUT al backend.
-    El backend re-sincroniza Calendar y Fitbit automáticamente.
+    El backend re-sincroniza Calendar y los datos de salud automáticamente.
 
     value: e.g. '80' o '80-70' (rango de peso)
     measurement: 'kg', 'rep', 's', 'min'
@@ -316,9 +316,9 @@ def sync_pending_cardio() -> dict:
 
 @mcp.tool()
 def sync_fitbit_to_workout(workout_id: str) -> dict:
-    """Asocia los datos de Fitbit (calorías, FC media, zonas AZM) a un workout específico.
+    """Asocia los datos de salud de Google Health (calorías, FC media, zonas AZM) a un workout específico.
 
-    El backend busca la actividad Fitbit más cercana en tiempo y la vincula al workout.
+    El backend busca la actividad de Google Health más cercana en tiempo y la vincula al workout.
     Devuelve calorías, FC media y duración tras la sincronización.
     """
     return write_tools.sync_fitbit_to_workout({"workout_id": workout_id}, TOKEN)

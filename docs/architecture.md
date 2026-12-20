@@ -34,19 +34,20 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 
 - **`server.py`** — FastMCP entry point, registers **36 tools** (28 read + 8 write).
 - **`read_tools.py`** — the read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access).
-- **`write_tools.py`** — the write tools (create/update workouts, sync Fitbit cardio, log weight, save/recall memory); all call the backend REST API via `backend_client`.
+- **`backend_client.py`** — HTTP client for the backend. Health sync errors (`detail.code` `GOOGLE_HEALTH_*`) are translated into `{error, code, message}`; `reconnect_required: true` is added when the user must reconnect Google Health. Health data comes from the provider-neutral routes `/health/{daily,sleep,sync,sync-status}` and `/workouts/{id}/sync-health`.
+- **`write_tools.py`** — the write tools (create/update workouts, sync cardio to Calendar, log weight, save/recall memory); all call the backend REST API via `backend_client`.
 
 | Tool | Type | Description |
 |---|---|---|
-| `get_workouts` | read | Recent workouts with sets and Fitbit data |
+| `get_workouts` | read | Recent workouts with sets and health data |
 | `get_exercise_prs` | read | All-time personal records per exercise |
 | `get_analytics_summary` | read | KPI comparison: current vs previous period |
 | `get_exercise_frequency` | read | Most-trained exercises by session count |
 | `get_exercise_history` | read | Time-series of sets for one exercise |
 | `get_weight_progress` | read | Daily max weight trend for one exercise |
-| `get_daily_health` | read | Fitbit daily activity (steps, calories, AZM) |
-| `get_pending_cardio` | read | Fitbit cardio activities not yet imported as workouts (preview) |
-| `get_sleep_logs` | read | Fitbit sleep records with stage breakdown |
+| `get_daily_health` | read | Daily activity from Google Health (steps, calories, AZM) |
+| `get_pending_cardio` | read | Cardio workouts not yet uploaded to Google Calendar (preview) |
+| `get_sleep_logs` | read | Sleep records from Google Health with stage breakdown |
 | `get_muscle_balance` | read | Weekly training volume per muscle group |
 | `get_workout_count_in_period` | read | Count workouts between two dates |
 | `get_workouts_in_period` | read | Detail workouts between two dates |
@@ -55,7 +56,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_workout_frequency` | read | Workouts per ISO week, total and weekly average |
 | `get_volume_trend` | read | Training volume (kg) per session over time |
 | `get_session_durations` | read | Session duration in minutes with avg/min/max |
-| `get_workout_detail` | read | One workout by id with sets and Fitbit data |
+| `get_workout_detail` | read | One workout by id with sets and health data |
 | `list_muscles` | read | Muscle groups available in GymHub |
 | `list_exercises` | read | Exercise catalog grouped by muscle |
 | `get_exercise_media` | read | Tutorial videos and image of an exercise |
@@ -68,8 +69,8 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_overtraining_risk_assessment` | read | Risk level from volume, HR, sleep, mood trends |
 | `create_workout` | write | Create workout with exercises and sets |
 | `add_set_to_workout` | write | Append a set to an existing workout |
-| `sync_pending_cardio` | write | Upload Fitbit cardio without a GymHub workout |
-| `sync_fitbit_to_workout` | write | Associate Fitbit data with a specific workout |
+| `sync_pending_cardio` | write | Upload pending cardio workouts to Google Calendar |
+| `sync_fitbit_to_workout` | write | Associate Google Health data with a specific workout |
 | `save_memory` | write | Save a memory fact about the user |
 | `get_memories` | write | Retrieve all stored memories |
 | `log_weight` | write | Log/update body weight for a date |

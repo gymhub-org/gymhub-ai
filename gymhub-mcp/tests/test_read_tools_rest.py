@@ -141,7 +141,7 @@ def test_prs_name_filter(fake):
 # --------------------------------------------------------------------------
 
 def test_daily_health_filters_and_averages(fake):
-    fake.set("/fitbit/daily", [
+    fake.set("/health/daily", [
         {"date": _recent(2), "steps": 10000, "calories_out": 2000},
         {"date": _recent(1), "steps": 8000, "calories_out": 2200},
         {"date": _recent(40), "steps": 5000, "calories_out": 1000},  # outside 14-day cutoff
@@ -153,7 +153,7 @@ def test_daily_health_filters_and_averages(fake):
 
 
 def test_daily_health_empty(fake):
-    fake.set("/fitbit/daily", [])
+    fake.set("/health/daily", [])
     out = read_tools.get_daily_health({}, "u", None)
     assert out == {"data": [], "avg_steps": 0, "avg_calories": 0}
 
@@ -163,7 +163,7 @@ def test_daily_health_empty(fake):
 # --------------------------------------------------------------------------
 
 def test_sleep_logs_adaptation(fake):
-    fake.set("/fitbit/sleep", [
+    fake.set("/health/sleep", [
         {"date": _recent(1), "duration_ms": 7_200_000, "efficiency": 90, "minutes_deep": 60,
          "minutes_rem": 50, "minutes_light": 100, "minutes_wake": 10},
     ])
@@ -175,7 +175,7 @@ def test_sleep_logs_adaptation(fake):
 
 
 def test_sleep_logs_empty(fake):
-    fake.set("/fitbit/sleep", [])
+    fake.set("/health/sleep", [])
     out = read_tools.get_sleep_logs({}, "u", None)
     assert out["logs"] == [] and out["avg_efficiency"] == 0
 
