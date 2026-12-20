@@ -1,4 +1,4 @@
-"""GymHub MCP Server — exposes 27 tools (20 read + 7 write) over stdio."""
+"""GymHub MCP Server — exposes 28 tools (20 read + 8 write) over stdio."""
 
 import os
 from typing import Optional
@@ -294,6 +294,23 @@ def delete_weight_log(date: str) -> dict:
     date: formato YYYY-MM-DD
     """
     return write_tools.delete_weight_log({"date": date}, TOKEN)
+
+
+@mcp.tool()
+def request_exercise(exercise_name: str, muscle_name: str) -> dict:
+    """Pide a los administradores que añadan un ejercicio nuevo al catálogo (queda pendiente de revisión).
+
+    Escritura: confirma con el usuario el nombre y el músculo antes de llamarla. Si el ejercicio
+    ya existe en el catálogo no crea nada y lo indica. Si el músculo no existe se solicita
+    también el músculo. No añade el ejercicio al instante: un admin debe aprobarlo
+    (consulta el estado con get_my_exercise_requests si está disponible).
+
+    exercise_name: nombre del ejercicio (máx. 100 caracteres)
+    muscle_name: músculo principal, e.g. 'pecho'
+    """
+    return write_tools.request_exercise(
+        {"exercise_name": exercise_name, "muscle_name": muscle_name}, TOKEN
+    )
 
 
 # ---------------------------------------------------------------------------

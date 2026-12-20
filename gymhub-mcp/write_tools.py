@@ -213,3 +213,48 @@ def delete_weight_log(args: dict, token: str) -> dict:
     if backend_client.is_error(data):
         return data
     return {"ok": True, "deleted_date": date}
+
+
+MAX_REQUEST_NAME_LEN = 100
+
+
+def request_exercise(args: dict, token: str) -> dict:
+    """Ask the admins to add an exercise to the catalog (creates a pending request).
+
+    If the muscle already exists the request is of type ``exercise``; otherwise it
+    is ``muscle_with_exercise`` so the admins can create the muscle too. Refuses
+    when the exercise already exists, to avoid duplicate requests.
+    """
+    exercise_name = str(args.get("exercise_name") or "").strip()
+    muscle_name = str(args.get("muscle_name") or "").strip()
+    if not exercise_name or not muscle_name:
+        return {"ok": False, "error": "exercise_name and muscle_name are required"}
+    if len(exercise_name) > MAX_REQUEST_NAME_LEN or len(muscle_name) > MAX_REQUEST_NAME_LEN:
+        return {"ok": False, "error": f"names must be at most {MAX_REQUEST_NAME_LEN} characters"}
+
+    exercises = backend_client.get("/exercises")
+    if isinstance(exercises, list):
+        for ex in exercises:
+            if ex.get("name", "").strip().lower() == exercise_name.lower():
+                return {"ok": False, "error": f"The exercise already exists: {ex.get('name')}"}
+
+    muscles = backend_client.get("/muscles")
+    muscle = None
+    if isinstance(muscles, list):
+        muscle = next((m for m in muscles if m.get("name", "").lower() == muscle_name.lower()), None)
+
+    if muscle:
+        payload = {"type": "exercise", "exercise_name": exercise_name, "muscle_id": muscle["id"]}
+    else:
+        payload = {"type": "muscle_with_exercise", "exercise_name": exercise_name, "muscle_name": muscle_name}
+
+    data = backend_client.post("/exercise-requests", json=payload)
+    if backend_client.is_error(data):
+        return data
+    return {
+        "ok": True,
+        "request_id": data.get("id"),
+        "status": data.get("status"),
+        "exercise_name": exercise_name,
+        "muscle": muscle["name"] if muscle else muscle_name,
+    }
