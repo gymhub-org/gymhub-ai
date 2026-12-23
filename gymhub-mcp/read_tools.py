@@ -138,7 +138,7 @@ def get_exercise_prs(args: dict, user_id: str, db) -> dict:
     items = data if isinstance(data, list) else []
     if exercise_name:
         n = exercise_name.lower()
-        items = [p for p in items if n in str(p).lower()]
+        items = [p for p in items if n in str(p.get("exercise_name", "")).lower()]
     return {"prs": items}
 
 
@@ -162,7 +162,7 @@ def get_exercise_frequency(args: dict, user_id: str, db) -> dict:
     items = data if isinstance(data, list) else []
     if muscle_name:
         m = muscle_name.lower()
-        items = [e for e in items if m in str(e).lower()]
+        items = [e for e in items if m in str(e.get("muscle_name", "")).lower()]
     return {"exercises": items}
 
 
@@ -273,12 +273,26 @@ def get_muscle_balance(args: dict, user_id: str, db) -> dict:
     return {"balance": balance, "totals_by_muscle": totals_by_muscle}
 
 
+def _period_bounds(start_date: str, end_date: str) -> tuple[str, str] | dict:
+    """ISO bounds (end exclusive) of an inclusive YYYY-MM-DD range, or an error envelope."""
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        end = datetime.strptime(end_date, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return {"error": "start_date and end_date must be valid dates in YYYY-MM-DD format"}
+    if end < start:
+        return {"error": "end_date must not be before start_date"}
+    return start.isoformat(), (end + timedelta(days=1)).isoformat()
+
+
 def get_workout_count_in_period(args: dict, user_id: str, db) -> dict:
     """Count workouts between two dates (inclusive). Dates as YYYY-MM-DD."""
-    start_date: str = args["start_date"]
-    end_date: str = args["end_date"]
-    start_iso = datetime.strptime(start_date, "%Y-%m-%d").isoformat()
-    end_iso = (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)).isoformat()
+    start_date: str = args.get("start_date", "")
+    end_date: str = args.get("end_date", "")
+    period = _period_bounds(start_date, end_date)
+    if isinstance(period, dict):
+        return period
+    start_iso, end_iso = period
     data = backend_client.get("/workouts", {"start_date": start_iso, "end_date": end_iso})
     if backend_client.is_error(data):
         return data
@@ -288,10 +302,12 @@ def get_workout_count_in_period(args: dict, user_id: str, db) -> dict:
 
 def get_workouts_in_period(args: dict, user_id: str, db) -> list:
     """Return workouts with full exercise detail between two dates (inclusive)."""
-    start_date: str = args["start_date"]
-    end_date: str = args["end_date"]
-    start_iso = datetime.strptime(start_date, "%Y-%m-%d").isoformat()
-    end_iso = (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)).isoformat()
+    start_date: str = args.get("start_date", "")
+    end_date: str = args.get("end_date", "")
+    period = _period_bounds(start_date, end_date)
+    if isinstance(period, dict):
+        return period
+    start_iso, end_iso = period
     data = backend_client.get("/workouts", {"start_date": start_iso, "end_date": end_iso})
     if backend_client.is_error(data):
         return data
@@ -315,7 +331,7 @@ def get_user_profile(args: dict, user_id: str, db) -> dict:
     profile = backend_client.get("/auth/me")
     if backend_client.is_error(profile):
         return profile
-    logs = backend_client.get("/weight")
+    logs = backend_client.get("/weight/")
     latest = logs[-1] if isinstance(logs, list) and logs else None
     return {
         "name": profile.get("name"),
@@ -330,7 +346,7 @@ def get_weight_logs(args: dict, user_id: str, db) -> dict:
     """Return the user's weight and body fat history (from the backend)."""
     days = int(args.get("days", 90))
     cutoff = _days_cutoff_str(days)
-    data = backend_client.get("/weight")
+    data = backend_client.get("/weight/")
     if backend_client.is_error(data):
         return data
     rows = sorted(
@@ -403,7 +419,7 @@ def analyze_performance_correlation(args: dict, user_id: str, db) -> dict:
                 if vol > 0:
                     series[date] = series.get(date, 0.0) + vol
         elif metric == "weight":
-            data = backend_client.get("/weight")
+            data = backend_client.get("/weight/")
             if backend_client.is_error(data) or not isinstance(data, list):
                 return series
             for r in data:
@@ -525,7 +541,13 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
     cutoff_14d = (now - timedelta(days=14)).isoformat()
 
     workouts_data = backend_client.get("/workouts", {"start_date": cutoff_14d})
-    workouts = (workouts_data if isinstance(workouts_data, list) else [])[-3:]
+    # The backend lists workouts newest first, but sort anyway so the three most
+    # recent ones are used whatever the response order is.
+    workouts = sorted(
+        workouts_data if isinstance(workouts_data, list) else [],
+        key=lambda w: str(w.get("start_time", "")),
+        reverse=True,
+    )[:3]
 
     total_volume = _volume_from_workouts(workouts)
     total_duration = 0.0

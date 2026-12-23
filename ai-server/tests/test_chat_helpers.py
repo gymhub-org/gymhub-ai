@@ -105,7 +105,7 @@ def test_load_recent_workouts_helper(fake_backend):
 @pytest.mark.asyncio
 async def test_chat_empty_message_rejected(async_client, test_user):
     resp = await async_client.post("/chat", headers=test_user["headers"], json={"message": "   "})
-    assert resp.status_code == 400
+    assert resp.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -154,3 +154,13 @@ def test_mcp_env_has_what_the_mcp_server_needs(monkeypatch):
     assert env["BACKEND_URL"] == "http://backend:8000"
     assert env["AI_URL"] == "http://ai:8001"
     assert env["PATH"] == "/usr/bin"
+
+
+def test_system_prompt_skips_memories_without_key_or_value():
+    prompt = chat._system_prompt(
+        "Ana",
+        memories=[{"key": "solo_clave"}, {"value": "sin clave"}, {"key": "lesion", "value": "rodilla"}],
+    )
+    assert "- lesion: rodilla" in prompt
+    assert "solo_clave" not in prompt
+    assert "sin clave" not in prompt

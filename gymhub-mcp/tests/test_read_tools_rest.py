@@ -91,20 +91,27 @@ def test_pending_cardio_propagates_error(fake):
 # get_exercise_frequency
 # --------------------------------------------------------------------------
 
+def _freq(exercise_name, muscle_name, count):
+    # Shape of the backend ExerciseFrequency schema.
+    return {"exercise_name": exercise_name, "muscle_name": muscle_name, "count": count}
+
+
 def test_frequency_passthrough(fake):
-    fake.set("/analytics/frequency", [{"exercise": "Press Banca", "muscle": "pecho", "sessions": 4}])
+    fake.set("/analytics/frequency", [_freq("Press Banca", "pecho", 4)])
     out = read_tools.get_exercise_frequency({"days": 90}, "u", None)
-    assert out["exercises"][0]["exercise"] == "Press Banca"
+    assert out["exercises"] == [_freq("Press Banca", "pecho", 4)]
 
 
 def test_frequency_muscle_filter(fake):
-    fake.set("/analytics/frequency", [
-        {"exercise": "Press Banca", "muscle": "pecho", "sessions": 4},
-        {"exercise": "Remo", "muscle": "espalda", "sessions": 2},
-    ])
+    fake.set("/analytics/frequency", [_freq("Press Banca", "pecho", 4), _freq("Remo", "espalda", 2)])
     out = read_tools.get_exercise_frequency({"muscle_name": "espalda"}, "u", None)
-    assert len(out["exercises"]) == 1
-    assert out["exercises"][0]["exercise"] == "Remo"
+    assert out["exercises"] == [_freq("Remo", "espalda", 2)]
+
+
+def test_frequency_muscle_filter_only_looks_at_the_muscle(fake):
+    fake.set("/analytics/frequency", [_freq("Remo pecho apoyado", "espalda", 2), _freq("Press Banca", "Pecho", 4)])
+    out = read_tools.get_exercise_frequency({"muscle_name": "pecho"}, "u", None)
+    assert out["exercises"] == [_freq("Press Banca", "Pecho", 4)]
 
 
 def test_frequency_error(fake):
@@ -116,24 +123,31 @@ def test_frequency_error(fake):
 # get_exercise_prs
 # --------------------------------------------------------------------------
 
+def _max_lift(exercise_name, muscle_name, max_value):
+    # Shape of the backend MaxLift schema.
+    return {"exercise_id": exercise_name.lower(), "exercise_name": exercise_name, "muscle_name": muscle_name,
+            "max_value": max_value, "measurement": "kg", "date": "2026-06-01T10:00:00"}
+
+
 def test_prs_all(fake):
-    fake.set("/analytics/max-lifts", [
-        {"exercise": "Press Banca", "value": 60},
-        {"exercise": "Sentadilla", "value": 100},
-    ])
+    lifts = [_max_lift("Press Banca", "pecho", 60), _max_lift("Sentadilla", "pierna", 100)]
+    fake.set("/analytics/max-lifts", lifts)
     out = read_tools.get_exercise_prs({}, "u", None)
     assert fake.params_for("/analytics/max-lifts") == {"days": 3650}
-    assert len(out["prs"]) == 2
+    assert out["prs"] == lifts
 
 
 def test_prs_name_filter(fake):
-    fake.set("/analytics/max-lifts", [
-        {"exercise": "Press Banca", "value": 60},
-        {"exercise": "Sentadilla", "value": 100},
-    ])
+    bench = _max_lift("Press Banca", "pecho", 60)
+    fake.set("/analytics/max-lifts", [bench, _max_lift("Sentadilla", "pierna", 100)])
     out = read_tools.get_exercise_prs({"exercise_name": "banca"}, "u", None)
-    assert len(out["prs"]) == 1
-    assert out["prs"][0]["exercise"] == "Press Banca"
+    assert out["prs"] == [bench]
+
+
+def test_prs_name_filter_only_looks_at_the_exercise_name(fake):
+    fake.set("/analytics/max-lifts", [_max_lift("Press Banca", "pecho", 60), _max_lift("Sentadilla", "pierna", 100)])
+    assert read_tools.get_exercise_prs({"exercise_name": "kg"}, "u", None)["prs"] == []
+    assert read_tools.get_exercise_prs({"exercise_name": "pierna"}, "u", None)["prs"] == []
 
 
 # --------------------------------------------------------------------------
@@ -186,7 +200,7 @@ def test_sleep_logs_empty(fake):
 # --------------------------------------------------------------------------
 
 def test_weight_logs_cutoff_and_latest(fake):
-    fake.set("/weight", [
+    fake.set("/weight/", [
         {"date": _recent(100), "weight_kg": 90.0, "body_fat_pct": 22.0},  # outside 90-day cutoff
         {"date": _recent(10), "weight_kg": 88.0, "body_fat_pct": 21.0},
         {"date": _recent(2), "weight_kg": 87.5, "body_fat_pct": 20.5},
@@ -198,7 +212,7 @@ def test_weight_logs_cutoff_and_latest(fake):
 
 
 def test_weight_logs_empty(fake):
-    fake.set("/weight", [])
+    fake.set("/weight/", [])
     out = read_tools.get_weight_logs({}, "u", None)
     assert out["latest_weight_kg"] is None
 
@@ -209,7 +223,7 @@ def test_weight_logs_empty(fake):
 
 def test_user_profile_combines_sources(fake):
     fake.set("/auth/me", {"name": "IvÃ¡n", "height_cm": 188})
-    fake.set("/weight", [
+    fake.set("/weight/", [
         {"date": "2026-06-01", "weight_kg": 89.0, "body_fat_pct": 22.0},
         {"date": "2026-06-10", "weight_kg": 88.0, "body_fat_pct": 21.0},
     ])
@@ -222,7 +236,7 @@ def test_user_profile_combines_sources(fake):
 
 def test_user_profile_no_weight(fake):
     fake.set("/auth/me", {"name": "IvÃ¡n", "height_cm": 188})
-    fake.set("/weight", [])
+    fake.set("/weight/", [])
     out = read_tools.get_user_profile({}, "u", None)
     assert out["weight_kg"] is None
 

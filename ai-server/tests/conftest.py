@@ -7,9 +7,11 @@ with an in-memory fake, so no DB or live backend is needed.
 
 import os
 import sys
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
 from jose import jwt
@@ -38,11 +40,17 @@ class FakeBackend:
         self.history: list[dict] = []
         self.memories: list[dict] = []
         self.usage_count = 0
+        self.usage_limit = 5
         self.is_root = False
+        # Seconds each backend call takes, to make race conditions reproducible.
+        self.latency = 0.0
+        # When set, ``POST /assistant/history`` answers with this HTTP status.
+        self.history_post_status: int | None = None
         self.user = {"id": "user-1", "name": "Test User", "is_root": 0}
         self.workouts: list[dict] = []
 
     def get(self, path, token, params=None, timeout=30.0):
+        time.sleep(self.latency)
         if path == "/auth/me":
             return self.user
         if path == "/assistant/history":
@@ -52,7 +60,7 @@ class FakeBackend:
         if path == "/assistant/usage":
             return {
                 "used": self.usage_count,
-                "limit": None if self.is_root else 5,
+                "limit": None if self.is_root else self.usage_limit,
                 "reset_at": None,
                 "is_root": self.is_root,
             }
@@ -61,7 +69,14 @@ class FakeBackend:
         raise AssertionError(f"unexpected GET {path}")
 
     def post(self, path, token, json=None, timeout=30.0):
+        time.sleep(self.latency)
         if path == "/assistant/history":
+            if self.history_post_status is not None:
+                request = httpx.Request("POST", f"http://backend{path}")
+                raise httpx.HTTPStatusError(
+                    "error", request=request,
+                    response=httpx.Response(self.history_post_status, request=request),
+                )
             self.history.append({"role": json["role"], "content": json["content"]})
             if json["role"] == "user":
                 self.usage_count += 1

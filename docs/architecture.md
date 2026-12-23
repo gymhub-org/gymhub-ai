@@ -17,7 +17,7 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
 - **`backend_client.py`** — Thin `httpx` wrapper (`get`/`post`/`delete`) that calls the backend with a per-request user token. Follows only same-origin GET redirects so the token is never forwarded off-host.
 - **`auth.py`** — Decodes the JWT locally (fast reject), then resolves the user via the backend `GET /auth/me`. Returns an `AuthUser` dataclass with `id`, `name`, `token`, `is_root`. No DB lookup.
 - **`chat.py`** — Endpoints (all persistence delegated to the backend):
-  - `POST /chat` — checks the rate limit via `GET /assistant/usage`, then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `error`, `done`.
+  - `POST /chat` — under a per-user lock, checks the rate limit via `GET /assistant/usage` and counts the message with `POST /assistant/history` (503 if it cannot be counted, 429 if the backend refuses it), then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `error`, `done`.
   - `GET`/`DELETE /chat/history` — proxy to `/assistant/history`.
   - `GET`/`POST /chat/memory`, `DELETE /chat/memory/{id}` — proxy to `/assistant/memory`.
   - `GET /chat/usage` — proxies `/assistant/usage` (`{used, limit, reset_at, is_root}`).

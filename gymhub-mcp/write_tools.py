@@ -194,10 +194,13 @@ def get_memories(args: dict, token: str) -> dict:
 
 def log_weight(args: dict, token: str) -> dict:
     """Log or update the user's weight and optional body fat % for a date (upserts by date)."""
-    payload: dict = {"date": args["date"], "weight_kg": float(args["weight_kg"])}
-    if args.get("body_fat_pct") is not None:
-        payload["body_fat_pct"] = float(args["body_fat_pct"])
-    data = backend_client.post("/weight", json=payload)
+    try:
+        payload: dict = {"date": args["date"], "weight_kg": float(args["weight_kg"])}
+        if args.get("body_fat_pct") is not None:
+            payload["body_fat_pct"] = float(args["body_fat_pct"])
+    except (KeyError, TypeError, ValueError):
+        return {"error": "date and a numeric weight_kg are required (body_fat_pct must be numeric too)"}
+    data = backend_client.post("/weight/", json=payload)
     if backend_client.is_error(data):
         return data
     return {"ok": True, "date": payload["date"], "weight_kg": payload["weight_kg"]}
@@ -206,7 +209,7 @@ def log_weight(args: dict, token: str) -> dict:
 def delete_weight_log(args: dict, token: str) -> dict:
     """Delete the weight log entry for a specific date."""
     date: str = args["date"]
-    entries = backend_client.get("/weight", params={"date": date})
+    entries = backend_client.get("/weight/", params={"date": date})
     if backend_client.is_error(entries) or not isinstance(entries, list) or not entries:
         return {"ok": False, "error": f"No weight entry found for {date}"}
     entry_id = entries[0]["id"]
