@@ -191,8 +191,12 @@ def _system_prompt(name: str, memories: list[dict] | None = None, recent_workout
     today = datetime.now(timezone.utc).strftime("%A, %d de %B de %Y")
     memory_text = ""
     if memories:
-        lines = "\n".join(f"- {m['key']}: {m['value']}" for m in memories)
-        memory_text = f"\n\nInformación recordada sobre {name}:\n{lines}"
+        # Skip malformed memories: one bad row must not abort the whole stream.
+        lines = "\n".join(
+            f"- {m['key']}: {m['value']}" for m in memories if m.get("key") and m.get("value")
+        )
+        if lines:
+            memory_text = f"\n\nInformación recordada sobre {name}:\n{lines}"
 
     workouts_text = ""
     if recent_workouts:
