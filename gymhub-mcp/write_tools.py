@@ -6,6 +6,7 @@ import httpx
 
 import backend_client
 from exercise_resolution import resolve_exercise
+from set_fields import build_set, describe_set, resend_stored_set
 
 
 def create_workout(args: dict, token: str) -> dict:
@@ -22,13 +23,11 @@ def create_workout(args: dict, token: str) -> dict:
         if "error" in found:
             return found
         ex_id = found["exercise"]["id"]
-        for s in ex_entry.get("sets", []):
-            exercise_sets.append({
-                "exercise_id": ex_id,
-                "value": s.get("value", ""),
-                "measurement": s.get("measurement", "kg"),
-                "is_completed": True,
-            })
+        for number, s in enumerate(ex_entry.get("sets", []), start=1):
+            fields = build_set(s)
+            if "error" in fields:
+                return {"error": f"{ex_name}, set {number}: {fields['error']}"}
+            exercise_sets.append({"exercise_id": ex_id, **fields, "is_completed": True})
 
     data = backend_client.post("/workouts", json={
         "title": title,
@@ -50,29 +49,29 @@ def add_set_to_workout(args: dict, token: str) -> dict:
     """Append a single set to an existing workout without losing existing sets."""
     workout_id: str = args.get("workout_id", "")
     exercise_name: str = args.get("exercise_name", "")
-    value: str = args.get("value", "")
-    measurement: str = args.get("measurement", "kg")
+    new_fields = build_set({
+        "reps": args.get("reps"),
+        "weight_kg": args.get("weight_kg"),
+        "duration_s": args.get("duration_s"),
+        "distance_m": args.get("distance_m"),
+        "value": args.get("value"),
+        "measurement": args.get("measurement"),
+    })
+    if "error" in new_fields:
+        return {"error": f"{exercise_name}: {new_fields['error']}"}
 
     workout = backend_client.get(f"/workouts/{workout_id}")
     if backend_client.is_error(workout):
         return {"error": f"Workout not found: {workout_id}"}
 
-    existing_sets = [
-        {
-            "exercise_id": s["exercise_id"],
-            "value": s["value"],
-            "measurement": s["measurement"],
-            "is_completed": s.get("is_completed", True),
-        }
-        for s in workout.get("exercise_sets", [])
-    ]
+    existing_sets = [resend_stored_set(s) for s in workout.get("exercise_sets", [])]
 
     found = resolve_exercise(exercise_name)
     if "error" in found:
         return found
     ex_id, resolved_name = found["exercise"]["id"], found["exercise"]["name"]
 
-    new_set = {"exercise_id": ex_id, "value": value, "measurement": measurement, "is_completed": True}
+    new_set = {"exercise_id": ex_id, **new_fields, "is_completed": True}
     updated_sets = existing_sets + [new_set]
 
     data = backend_client.put(f"/workouts/{workout_id}", json={
@@ -86,7 +85,7 @@ def add_set_to_workout(args: dict, token: str) -> dict:
     return {
         "success": True,
         "exercise": resolved_name,
-        "set_added": f"{value} {measurement}".strip(),
+        "set_added": describe_set(new_fields),
         "total_sets": len(updated_sets),
     }
 

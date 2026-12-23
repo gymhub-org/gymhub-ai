@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import backend_client
 from exercise_resolution import resolve_exercise
+from set_fields import SET_FIELDS
 
 
 def _days_cutoff_str(days: int) -> str:
@@ -164,6 +165,14 @@ def get_exercise_frequency(args: dict, user_id: str, db) -> dict:
     return {"exercises": items}
 
 
+def _history_set(row: dict) -> dict:
+    """One history row as a set: its set-model fields, or the legacy pair when it has none."""
+    fields = {k: row[k] for k in ("set_number", *SET_FIELDS) if row.get(k) is not None}
+    if any(k in fields for k in SET_FIELDS):
+        return fields
+    return {**fields, "value": row.get("value"), "measurement": row.get("measurement")}
+
+
 def get_exercise_history(args: dict, user_id: str, db) -> dict:
     """Return all sets for a specific exercise grouped by session date."""
     exercise_name = args.get("exercise_name", "")
@@ -179,13 +188,19 @@ def get_exercise_history(args: dict, user_id: str, db) -> dict:
     if backend_client.is_error(data):
         return data
 
-    rows = [r for r in (data if isinstance(data, list) else []) if str(r.get("date", ""))[:10] >= cutoff]
+    all_rows = data if isinstance(data, list) else []
+    rows = [r for r in all_rows if str(r.get("date", ""))[:10] >= cutoff]
     by_date: dict = {}
-    for r in rows:
-        date_key = str(r.get("date", ""))[:10]
-        by_date.setdefault(date_key, []).append({"value": r.get("value"), "measurement": r.get("measurement")})
+    for r in sorted(rows, key=lambda r: (r.get("set_number") is None, r.get("set_number") or 0)):
+        by_date.setdefault(str(r.get("date", ""))[:10], []).append(_history_set(r))
     history = [{"date": d, "sets": sets_list} for d, sets_list in sorted(by_date.items(), reverse=True)]
-    return {"exercise": resolved_name, "history": history}
+    first = all_rows[0] if all_rows else {}
+    return {
+        "exercise": resolved_name,
+        "metric": first.get("metric"),
+        "unit": first.get("unit"),
+        "history": history,
+    }
 
 
 def get_weight_progress(args: dict, user_id: str, db) -> dict:

@@ -101,7 +101,7 @@ def test_history_uses_the_matched_id_and_reports_the_name_in_the_user_language(f
     fake.set(RESOLVE, matched(BENCH))
     fake.set("/analytics/exercise-history/ex-1", [])
     out = read_tools.get_exercise_history({"exercise_name": "Bench Press"}, "u", None)
-    assert out == {"exercise": "Bench Press", "history": []}
+    assert out == {"exercise": "Bench Press", "metric": None, "unit": None, "history": []}
 
 
 def test_the_stored_name_is_reported_when_there_is_no_display_name(fake):
