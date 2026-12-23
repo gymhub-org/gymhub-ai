@@ -315,7 +315,7 @@ def get_user_profile(args: dict, user_id: str, db) -> dict:
     profile = backend_client.get("/auth/me")
     if backend_client.is_error(profile):
         return profile
-    logs = backend_client.get("/weight")
+    logs = backend_client.get("/weight/")
     latest = logs[-1] if isinstance(logs, list) and logs else None
     return {
         "name": profile.get("name"),
@@ -330,7 +330,7 @@ def get_weight_logs(args: dict, user_id: str, db) -> dict:
     """Return the user's weight and body fat history (from the backend)."""
     days = int(args.get("days", 90))
     cutoff = _days_cutoff_str(days)
-    data = backend_client.get("/weight")
+    data = backend_client.get("/weight/")
     if backend_client.is_error(data):
         return data
     rows = sorted(
@@ -403,7 +403,7 @@ def analyze_performance_correlation(args: dict, user_id: str, db) -> dict:
                 if vol > 0:
                     series[date] = series.get(date, 0.0) + vol
         elif metric == "weight":
-            data = backend_client.get("/weight")
+            data = backend_client.get("/weight/")
             if backend_client.is_error(data) or not isinstance(data, list):
                 return series
             for r in data:

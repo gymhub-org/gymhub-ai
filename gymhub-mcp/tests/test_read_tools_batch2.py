@@ -243,7 +243,7 @@ def test_correlation_insufficient_data(fake):
 
 
 def test_correlation_weight_metric(fake):
-    fake.set("/weight", [
+    fake.set("/weight/", [
         {"date": _day(3), "weight_kg": 90.0},
         {"date": _day(2), "weight_kg": 89.5},
         {"date": _day(1), "weight_kg": 89.0},
@@ -457,14 +457,14 @@ def test_add_set_workout_not_found(fake):
 # ---------------------------------------------------------------------------
 
 def test_log_weight_posts_payload(fake):
-    fake.set("/weight", {"id": "wl-1", "date": "2026-06-21", "weight_kg": 88.0})
+    fake.set("/weight/", {"id": "wl-1", "date": "2026-06-21", "weight_kg": 88.0})
     out = write_tools.log_weight({"date": "2026-06-21", "weight_kg": 88.0}, "token")
     assert out["ok"] is True
     assert out["weight_kg"] == 88.0
 
 
 def test_delete_weight_log_success(fake):
-    fake.set("/weight", [{"id": "wl-5", "date": "2026-06-10", "weight_kg": 90.0}])
+    fake.set("/weight/", [{"id": "wl-5", "date": "2026-06-10", "weight_kg": 90.0}])
     fake.set("/weight/wl-5", {})
     out = write_tools.delete_weight_log({"date": "2026-06-10"}, "token")
     assert out["ok"] is True
@@ -473,6 +473,6 @@ def test_delete_weight_log_success(fake):
 
 
 def test_delete_weight_log_not_found(fake):
-    fake.set("/weight", [])
+    fake.set("/weight/", [])
     out = write_tools.delete_weight_log({"date": "2026-06-10"}, "token")
     assert out["ok"] is False

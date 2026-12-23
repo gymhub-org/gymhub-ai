@@ -186,7 +186,7 @@ def test_sleep_logs_empty(fake):
 # --------------------------------------------------------------------------
 
 def test_weight_logs_cutoff_and_latest(fake):
-    fake.set("/weight", [
+    fake.set("/weight/", [
         {"date": _recent(100), "weight_kg": 90.0, "body_fat_pct": 22.0},  # outside 90-day cutoff
         {"date": _recent(10), "weight_kg": 88.0, "body_fat_pct": 21.0},
         {"date": _recent(2), "weight_kg": 87.5, "body_fat_pct": 20.5},
@@ -198,7 +198,7 @@ def test_weight_logs_cutoff_and_latest(fake):
 
 
 def test_weight_logs_empty(fake):
-    fake.set("/weight", [])
+    fake.set("/weight/", [])
     out = read_tools.get_weight_logs({}, "u", None)
     assert out["latest_weight_kg"] is None
 
@@ -209,7 +209,7 @@ def test_weight_logs_empty(fake):
 
 def test_user_profile_combines_sources(fake):
     fake.set("/auth/me", {"name": "IvÃ¡n", "height_cm": 188})
-    fake.set("/weight", [
+    fake.set("/weight/", [
         {"date": "2026-06-01", "weight_kg": 89.0, "body_fat_pct": 22.0},
         {"date": "2026-06-10", "weight_kg": 88.0, "body_fat_pct": 21.0},
     ])
@@ -222,7 +222,7 @@ def test_user_profile_combines_sources(fake):
 
 def test_user_profile_no_weight(fake):
     fake.set("/auth/me", {"name": "IvÃ¡n", "height_cm": 188})
-    fake.set("/weight", [])
+    fake.set("/weight/", [])
     out = read_tools.get_user_profile({}, "u", None)
     assert out["weight_kg"] is None
 
