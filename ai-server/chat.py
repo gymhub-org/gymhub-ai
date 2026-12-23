@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import sys
+import weakref
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncIterator
@@ -110,6 +111,29 @@ def _save_msg(token: str, role: str, content: str) -> None:
         backend_client.post("/assistant/history", token, json={"role": role, "content": content})
     except Exception as exc:
         logger.warning("Failed to save chat message: %s", exc)
+
+
+def _record_user_message(token: str, message: str) -> None:
+    """Persist the user's message; the backend counts it towards the rate limit.
+
+    Unlike ``_save_msg`` this lets errors through: a message that could not be
+    counted must not be answered, or the rate limit could be bypassed.
+    """
+    backend_client.post("/assistant/history", token, json={"role": "user", "content": message})
+
+
+# One lock per user serializes "check the allowance, then count the message", so two
+# parallel requests cannot both see the last free slot. It covers a single server
+# process; across processes the backend must enforce the limit when it stores the
+# message (it may answer 429 from ``POST /assistant/history``, handled in ``chat``).
+_user_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+def _lock_for(user_id: str) -> asyncio.Lock:
+    lock = _user_locks.get(user_id)
+    if lock is None:
+        lock = _user_locks[user_id] = asyncio.Lock()
+    return lock
 
 
 def _get_usage(token: str) -> dict | None:
@@ -255,13 +279,12 @@ def _build_mcp_env(user: AuthUser) -> dict[str, str]:
 # ---------------------------------------------------------------------------
 
 async def _generate(
-    message: str, user: AuthUser, http_request: Request
+    message: str, user: AuthUser, http_request: Request, history: list[dict]
 ) -> AsyncIterator[str]:
+    """Stream the answer. ``history`` excludes ``message``, already stored and counted by ``chat``."""
     try:
-        history = await asyncio.to_thread(_load_history, user.token)
         memories = await asyncio.to_thread(_load_memories, user.token)
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
-        await asyncio.to_thread(_save_msg, user.token, "user", message)
 
         mcp_env = _build_mcp_env(user)
 
@@ -466,6 +489,16 @@ async def clear_chat_history_endpoint(user: AuthUser = Depends(get_current_user)
     return {"cleared": True}
 
 
+_COUNT_FAILED = "No se pudo registrar tu mensaje. Inténtalo de nuevo en unos segundos."
+
+
+def _limit_reached(limit) -> HTTPException:
+    return HTTPException(
+        status_code=429,
+        detail=f"Límite de {limit} consultas alcanzado. Vuelve a intentarlo más tarde.",
+    )
+
+
 @router.post("/chat")
 async def chat(
     request: ChatRequest,
@@ -478,23 +511,36 @@ async def chat(
     if not os.getenv("GEMINI_API_KEY"):
         raise HTTPException(status_code=503, detail="AI assistant not configured — set GEMINI_API_KEY")
 
-    usage = await asyncio.to_thread(_get_usage, user.token)
-    if usage is None:
-        # Fail closed: if we cannot verify the allowance, do not let the request
-        # bypass the rate limit.
-        raise HTTPException(
-            status_code=503,
-            detail="No se pudo verificar el límite de uso. Inténtalo de nuevo en unos segundos.",
-        )
-    limit = usage.get("limit")
-    if not usage.get("is_root") and limit is not None and usage.get("used", 0) >= limit:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Límite de {limit} consultas alcanzado. Vuelve a intentarlo más tarde.",
-        )
+    # Check the allowance and count the message under one lock, before streaming, so
+    # the message is counted even if the stream later fails and parallel requests
+    # cannot both take the last free slot.
+    async with _lock_for(user.id):
+        usage = await asyncio.to_thread(_get_usage, user.token)
+        if usage is None:
+            # Fail closed: if we cannot verify the allowance, do not let the request
+            # bypass the rate limit.
+            raise HTTPException(
+                status_code=503,
+                detail="No se pudo verificar el límite de uso. Inténtalo de nuevo en unos segundos.",
+            )
+        limit = usage.get("limit")
+        if not usage.get("is_root") and limit is not None and usage.get("used", 0) >= limit:
+            raise _limit_reached(limit)
+
+        history = await asyncio.to_thread(_load_history, user.token)
+        try:
+            await asyncio.to_thread(_record_user_message, user.token, request.message)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 429:
+                raise _limit_reached(limit)
+            logger.warning("Failed to count chat message: %s", exc)
+            raise HTTPException(status_code=503, detail=_COUNT_FAILED)
+        except Exception as exc:
+            logger.warning("Failed to count chat message: %s", exc)
+            raise HTTPException(status_code=503, detail=_COUNT_FAILED)
 
     return StreamingResponse(
-        _generate(request.message, user, http_request),
+        _generate(request.message, user, http_request, history),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
