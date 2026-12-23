@@ -1,14 +1,16 @@
 """Tests for the request_exercise write tool."""
 
+from resolve_fixtures import RESOLVE, matched, unknown
+
 import write_tools
 
 MUSCLES = [{"id": "m1", "name": "pecho"}, {"id": "m2", "name": "espalda"}]
 EXERCISES = [{"id": "e1", "name": "Press Banca", "muscle_id": "m1", "muscle": MUSCLES[0]}]
 
 
-def _backend(fake, created=None):
+def _backend(fake, created=None, resolution=None):
     fake.set("/muscles", MUSCLES)
-    fake.set("/exercises", EXERCISES)
+    fake.set(RESOLVE, resolution or unknown())
     fake.set("/exercise-requests", created or {"id": "r1", "status": "pending"})
 
 
@@ -31,7 +33,7 @@ def test_unknown_muscle_requests_muscle_with_exercise(fake):
 
 
 def test_refuses_when_exercise_already_exists(fake):
-    _backend(fake)
+    _backend(fake, resolution=matched(EXERCISES[0]))
     out = write_tools.request_exercise({"exercise_name": "press banca", "muscle_name": "pecho"}, "t")
     assert out["ok"] is False
     assert "Press Banca" in out["error"]

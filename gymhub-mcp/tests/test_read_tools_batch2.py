@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from resolve_fixtures import RESOLVE, matched, unknown
 
 import read_tools
 import write_tools
@@ -152,29 +153,29 @@ def test_workouts_in_period_empty(fake):
 # ---------------------------------------------------------------------------
 
 def test_exercise_history_two_step(fake):
-    fake.set("/exercises", [_exercise("ex-1", "Press Banca")])
+    fake.set(RESOLVE, matched(_exercise("ex-1", "Press Banca")))
     fake.set("/analytics/exercise-history/ex-1", [
         {"date": _day(2) + "T18:00:00", "value": "80", "measurement": "kg"},
         {"date": _day(1) + "T18:00:00", "value": "85", "measurement": "kg"},
     ])
-    out = read_tools.get_exercise_history({"exercise_name": "banca", "days": 90}, "u", None)
+    out = read_tools.get_exercise_history({"exercise_name": "Press Banca", "days": 90}, "u", None)
     assert out["exercise"] == "Press Banca"
     assert len(out["history"]) == 2
 
 
 def test_exercise_history_not_found(fake):
-    fake.set("/exercises", [])
+    fake.set(RESOLVE, unknown())
     out = read_tools.get_exercise_history({"exercise_name": "unknown"}, "u", None)
     assert "error" in out and "not found" in out["error"].lower()
 
 
 def test_exercise_history_groups_by_date(fake):
-    fake.set("/exercises", [_exercise("ex-1", "Curl Biceps")])
+    fake.set(RESOLVE, matched(_exercise("ex-1", "Curl Biceps")))
     fake.set("/analytics/exercise-history/ex-1", [
         {"date": _day(2) + "T18:00:00", "value": "30", "measurement": "kg"},
         {"date": _day(2) + "T18:05:00", "value": "25", "measurement": "kg"},
     ])
-    out = read_tools.get_exercise_history({"exercise_name": "curl", "days": 90}, "u", None)
+    out = read_tools.get_exercise_history({"exercise_name": "Curl Biceps", "days": 90}, "u", None)
     assert len(out["history"]) == 1
     assert len(out["history"][0]["sets"]) == 2
 
@@ -184,12 +185,12 @@ def test_exercise_history_groups_by_date(fake):
 # ---------------------------------------------------------------------------
 
 def test_weight_progress_two_step(fake):
-    fake.set("/exercises", [_exercise("ex-1", "Press Banca")])
+    fake.set(RESOLVE, matched(_exercise("ex-1", "Press Banca")))
     fake.set("/analytics/weight-progress", [
         {"date": "2026-06-01", "value": 75.0},
         {"date": "2026-06-15", "value": 80.0},
     ])
-    out = read_tools.get_weight_progress({"exercise_name": "banca", "days": 60}, "u", None)
+    out = read_tools.get_weight_progress({"exercise_name": "Press Banca", "days": 60}, "u", None)
     assert out["exercise"] == "Press Banca"
     assert out["unit"] == "kg"
     assert len(out["data"]) == 2
@@ -197,15 +198,15 @@ def test_weight_progress_two_step(fake):
 
 
 def test_weight_progress_not_found(fake):
-    fake.set("/exercises", [])
+    fake.set(RESOLVE, unknown())
     out = read_tools.get_weight_progress({"exercise_name": "x"}, "u", None)
     assert "error" in out
 
 
 def test_weight_progress_passes_exercise_id(fake):
-    fake.set("/exercises", [_exercise("ex-99", "Sentadilla")])
+    fake.set(RESOLVE, matched(_exercise("ex-99", "Sentadilla")))
     fake.set("/analytics/weight-progress", [])
-    read_tools.get_weight_progress({"exercise_name": "sentadilla", "days": 30}, "u", None)
+    read_tools.get_weight_progress({"exercise_name": "Sentadilla", "days": 30}, "u", None)
     wp_calls = [c for c in fake.calls if c[1] == "/analytics/weight-progress"]
     assert wp_calls[0][2]["exercise_id"] == "ex-99"
     assert wp_calls[0][2]["days"] == 30
@@ -266,27 +267,27 @@ def test_correlation_weight_metric(fake):
 # ---------------------------------------------------------------------------
 
 def test_predict_trend_improving(fake):
-    fake.set("/exercises", [_exercise("ex-1", "Press Banca")])
+    fake.set(RESOLVE, matched(_exercise("ex-1", "Press Banca")))
     fake.set("/analytics/weight-progress", [
         {"date": "2026-06-01", "value": 70.0},
         {"date": "2026-06-08", "value": 72.5},
         {"date": "2026-06-15", "value": 75.0},
     ])
-    out = read_tools.predict_performance_trend({"exercise_name": "banca", "days": 30}, "u", None)
+    out = read_tools.predict_performance_trend({"exercise_name": "Press Banca", "days": 30}, "u", None)
     assert out["exercise"] == "Press Banca"
     assert out["trend"] == "mejorando"
     assert out["slope_per_week"] > 0
 
 
 def test_predict_trend_insufficient_data(fake):
-    fake.set("/exercises", [_exercise("ex-1", "Press Banca")])
+    fake.set(RESOLVE, matched(_exercise("ex-1", "Press Banca")))
     fake.set("/analytics/weight-progress", [{"date": "2026-06-01", "value": 80.0}])
-    out = read_tools.predict_performance_trend({"exercise_name": "banca"}, "u", None)
+    out = read_tools.predict_performance_trend({"exercise_name": "Press Banca"}, "u", None)
     assert out["trend"] == "insufficient_data"
 
 
 def test_predict_trend_not_found(fake):
-    fake.set("/exercises", [])
+    fake.set(RESOLVE, unknown())
     out = read_tools.predict_performance_trend({"exercise_name": "x"}, "u", None)
     assert "error" in out
 
@@ -426,20 +427,20 @@ def test_overtraining_risk_volume_spike(fake):
 # ---------------------------------------------------------------------------
 
 def test_create_workout_resolves_exercise(fake):
-    fake.set("/exercises", [_exercise("ex-1", "Press Banca", "pecho")])
+    fake.set(RESOLVE, matched(_exercise("ex-1", "Press Banca", "pecho")))
     fake.set("/workouts", {"id": "w-new", "title": "Pecho", "exercise_sets": []})
     out = write_tools.create_workout({
         "title": "Pecho",
         "start_time": "2026-06-21T18:00:00",
         "end_time": "2026-06-21T19:00:00",
-        "exercises": [{"exercise_name": "banca", "sets": [{"value": "80", "measurement": "kg"}]}],
+        "exercises": [{"exercise_name": "Press Banca", "sets": [{"value": "80", "measurement": "kg"}]}],
     }, "token")
     assert out["success"] is True
     assert out["sets_created"] == 1
 
 
 def test_create_workout_exercise_not_found(fake):
-    fake.set("/exercises", [])
+    fake.set(RESOLVE, unknown())
     out = write_tools.create_workout({
         "title": "T", "start_time": "2026-06-21T18:00:00", "end_time": "2026-06-21T19:00:00",
         "exercises": [{"exercise_name": "unknown", "sets": [{"value": "50"}]}],
@@ -462,7 +463,7 @@ def test_add_set_appends_correctly(fake):
         },
         {"id": "w-1", "title": "Pecho", "exercise_sets": []},
     ])
-    fake.set("/exercises", [_exercise("ex-2", "Aperturas", "pecho")])
+    fake.set(RESOLVE, matched(_exercise("ex-2", "Aperturas", "pecho")))
     out = write_tools.add_set_to_workout({
         "workout_id": "w-1", "exercise_name": "Aperturas", "value": "20", "measurement": "kg",
     }, "token")
