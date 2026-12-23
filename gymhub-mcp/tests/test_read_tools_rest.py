@@ -8,6 +8,8 @@ wiring and client-side logic without a running backend.
 
 from datetime import datetime, timedelta, timezone
 
+from resolve_fixtures import RESOLVE, matched, unknown
+
 import read_tools
 
 
@@ -140,15 +142,16 @@ def test_prs_all(fake):
 
 def test_prs_name_filter(fake):
     bench = _max_lift("Press Banca", "pecho", 60)
+    fake.set(RESOLVE, matched({"id": "press banca", "name": "Press Banca", "muscle_id": "m1"}))
     fake.set("/analytics/max-lifts", [bench, _max_lift("Sentadilla", "pierna", 100)])
-    out = read_tools.get_exercise_prs({"exercise_name": "banca"}, "u", None)
+    out = read_tools.get_exercise_prs({"exercise_name": "Press Banca"}, "u", None)
     assert out["prs"] == [bench]
 
 
-def test_prs_name_filter_only_looks_at_the_exercise_name(fake):
-    fake.set("/analytics/max-lifts", [_max_lift("Press Banca", "pecho", 60), _max_lift("Sentadilla", "pierna", 100)])
-    assert read_tools.get_exercise_prs({"exercise_name": "kg"}, "u", None)["prs"] == []
-    assert read_tools.get_exercise_prs({"exercise_name": "pierna"}, "u", None)["prs"] == []
+def test_prs_of_an_unknown_name_are_an_error_not_an_empty_list(fake):
+    fake.set(RESOLVE, unknown())
+    fake.set("/analytics/max-lifts", [_max_lift("Press Banca", "pecho", 60)])
+    assert "error" in read_tools.get_exercise_prs({"exercise_name": "pierna"}, "u", None)
 
 
 # --------------------------------------------------------------------------

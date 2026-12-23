@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import backend_client
+from exercise_resolution import resolve_exercise
 
 
 def _days_cutoff_str(days: int) -> str:
@@ -38,18 +39,6 @@ def _parse_exercise_value(value_str: str) -> float:
     """
     m = re.match(r"\s*(\d+\.?\d*)", value_str.replace(",", "."))
     return float(m.group(1)) if m else 0.0
-
-
-def _find_exercise_by_name(exercise_name: str) -> tuple:
-    """Return (exercise_id, resolved_name) by partial name match via REST."""
-    data = backend_client.get("/exercises")
-    if backend_client.is_error(data) or not isinstance(data, list):
-        return None, None
-    n = exercise_name.lower()
-    for ex in data:
-        if n in ex.get("name", "").lower():
-            return ex.get("id"), ex.get("name")
-    return None, None
 
 
 def _duration_min_from_workout(w: dict):
@@ -136,13 +125,18 @@ def get_exercise_prs(args: dict, user_id: str, db) -> dict:
     when an exercise has no lift in that window. The endpoint takes no ``days`` parameter.
     """
     exercise_name = args.get("exercise_name")
+    exercise_id = None
+    if exercise_name:
+        found = resolve_exercise(exercise_name)
+        if "error" in found:
+            return found
+        exercise_id = found["exercise"]["id"]
     data = backend_client.get("/analytics/max-lifts")
     if backend_client.is_error(data):
         return data
     items = data if isinstance(data, list) else []
-    if exercise_name:
-        n = exercise_name.lower()
-        items = [p for p in items if n in str(p.get("exercise_name", "")).lower()]
+    if exercise_id:
+        items = [p for p in items if p.get("exercise_id") == exercise_id]
     return {"prs": items}
 
 
@@ -176,9 +170,10 @@ def get_exercise_history(args: dict, user_id: str, db) -> dict:
     days = int(args.get("days", 90))
     cutoff = _days_cutoff_str(days)
 
-    exercise_id, resolved_name = _find_exercise_by_name(exercise_name)
-    if not exercise_id:
-        return {"error": f"Exercise not found: {exercise_name}"}
+    found = resolve_exercise(exercise_name)
+    if "error" in found:
+        return found
+    exercise_id, resolved_name = found["exercise"]["id"], found["exercise"]["name"]
 
     data = backend_client.get(f"/analytics/exercise-history/{exercise_id}")
     if backend_client.is_error(data):
@@ -198,9 +193,10 @@ def get_weight_progress(args: dict, user_id: str, db) -> dict:
     exercise_name = args.get("exercise_name", "")
     days = int(args.get("days", 60))
 
-    exercise_id, resolved_name = _find_exercise_by_name(exercise_name)
-    if not exercise_id:
-        return {"error": f"Exercise not found: {exercise_name}"}
+    found = resolve_exercise(exercise_name)
+    if "error" in found:
+        return found
+    exercise_id, resolved_name = found["exercise"]["id"], found["exercise"]["name"]
 
     data = backend_client.get("/analytics/weight-progress", {"exercise_id": exercise_id, "days": days})
     if backend_client.is_error(data):
@@ -483,9 +479,10 @@ def predict_performance_trend(args: dict, user_id: str, db) -> dict:
     exercise_name: str = args.get("exercise_name", "")
     days: int = int(args.get("days", 30))
 
-    exercise_id, resolved_name = _find_exercise_by_name(exercise_name)
-    if not exercise_id:
-        return {"error": f"Exercise not found: {exercise_name}"}
+    found = resolve_exercise(exercise_name)
+    if "error" in found:
+        return found
+    exercise_id, resolved_name = found["exercise"]["id"], found["exercise"]["name"]
 
     data = backend_client.get("/analytics/weight-progress", {"exercise_id": exercise_id, "days": days})
     if backend_client.is_error(data):
@@ -910,13 +907,14 @@ def list_exercises(args: dict, user_id: str, db) -> dict:
 
 
 def get_exercise_media(args: dict, user_id: str, db) -> dict:
-    """Tutorial video links and an image for an exercise (partial name match)."""
+    """Tutorial video links and an image for an exercise (exact name, Spanish or English)."""
     name = str(args.get("exercise_name") or "").strip()
     if not name:
         return {"error": "exercise_name is required"}
-    exercise_id, resolved = _find_exercise_by_name(name)
-    if not exercise_id:
-        return {"error": f"Exercise not found: {name}"}
+    found = resolve_exercise(name)
+    if "error" in found:
+        return found
+    exercise_id, resolved = found["exercise"]["id"], found["exercise"]["name"]
     media = backend_client.get(f"/exercises/{quote(str(exercise_id), safe='')}/media")
     if backend_client.is_error(media):
         return media

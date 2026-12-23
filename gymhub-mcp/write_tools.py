@@ -5,18 +5,7 @@ import os
 import httpx
 
 import backend_client
-
-
-def _resolve_exercise_id(exercise_name: str) -> str | None:
-    """Look up an exercise by partial name match via the backend REST API."""
-    data = backend_client.get("/exercises")
-    if backend_client.is_error(data) or not isinstance(data, list):
-        return None
-    n = exercise_name.lower()
-    for ex in data:
-        if n in ex.get("name", "").lower():
-            return ex.get("id")
-    return None
+from exercise_resolution import resolve_exercise
 
 
 def create_workout(args: dict, token: str) -> dict:
@@ -29,9 +18,10 @@ def create_workout(args: dict, token: str) -> dict:
     exercise_sets = []
     for ex_entry in exercises:
         ex_name = ex_entry.get("exercise_name", "")
-        ex_id = _resolve_exercise_id(ex_name)
-        if not ex_id:
-            return {"error": f"Exercise not found: {ex_name}"}
+        found = resolve_exercise(ex_name)
+        if "error" in found:
+            return found
+        ex_id = found["exercise"]["id"]
         for s in ex_entry.get("sets", []):
             exercise_sets.append({
                 "exercise_id": ex_id,
@@ -77,17 +67,10 @@ def add_set_to_workout(args: dict, token: str) -> dict:
         for s in workout.get("exercise_sets", [])
     ]
 
-    ex_id = _resolve_exercise_id(exercise_name)
-    if not ex_id:
-        return {"error": f"Exercise not found: {exercise_name}"}
-
-    exercises_data = backend_client.get("/exercises")
-    resolved_name = exercise_name
-    if isinstance(exercises_data, list):
-        for ex in exercises_data:
-            if ex.get("id") == ex_id:
-                resolved_name = ex.get("name", exercise_name)
-                break
+    found = resolve_exercise(exercise_name)
+    if "error" in found:
+        return found
+    ex_id, resolved_name = found["exercise"]["id"], found["exercise"]["name"]
 
     new_set = {"exercise_id": ex_id, "value": value, "measurement": measurement, "is_completed": True}
     updated_sets = existing_sets + [new_set]
@@ -236,11 +219,11 @@ def request_exercise(args: dict, token: str) -> dict:
     if len(exercise_name) > MAX_REQUEST_NAME_LEN or len(muscle_name) > MAX_REQUEST_NAME_LEN:
         return {"ok": False, "error": f"names must be at most {MAX_REQUEST_NAME_LEN} characters"}
 
-    exercises = backend_client.get("/exercises")
-    if isinstance(exercises, list):
-        for ex in exercises:
-            if ex.get("name", "").strip().lower() == exercise_name.lower():
-                return {"ok": False, "error": f"The exercise already exists: {ex.get('name')}"}
+    found = resolve_exercise(exercise_name)
+    if "exercise" in found:
+        return {"ok": False, "error": f"The exercise already exists: {found['exercise']['name']}"}
+    if found.get("status") != "unknown":
+        return {"ok": False, **found}  # ambiguous or backend error: no request on a doubt
 
     muscles = backend_client.get("/muscles")
     muscle = None

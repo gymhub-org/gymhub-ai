@@ -35,6 +35,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 - **`server.py`** — FastMCP entry point, registers **36 tools** (28 read + 8 write).
 - **`read_tools.py`** — the read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access).
 - **`backend_client.py`** — HTTP client for the backend. Health sync errors (`detail.code` `GOOGLE_HEALTH_*`) are translated into `{error, code, message}`; `reconnect_required: true` is added when the user must reconnect Google Health. Health data comes from the provider-neutral routes `/health/{daily,sleep,sync,sync-status}` and `/workouts/{id}/sync-health`.
+- **`exercise_resolution.py`** — `resolve_exercise(name)`: asks the backend (`GET /exercises/resolve`) which exercise a name means (exact, Spanish or English; no substring matching). Returns the one match, or an error dict for an ambiguous name (with its candidates), an unknown one or a backend failure; every tool that takes an exercise name returns that dict as is and writes nothing.
 - **`write_tools.py`** — the write tools (create/update workouts, sync cardio to Calendar, log weight, save/recall memory); all call the backend REST API via `backend_client`.
 
 | Tool | Type | Description |

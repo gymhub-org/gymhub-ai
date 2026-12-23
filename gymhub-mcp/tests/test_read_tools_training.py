@@ -1,5 +1,7 @@
 """Tests for the training analytics, workout detail and exercise catalog read tools."""
 
+from resolve_fixtures import RESOLVE, matched, unknown
+
 import read_tools
 
 
@@ -189,9 +191,9 @@ def test_list_exercises_handles_missing_muscle(fake):
 # ---------------------------------------------------------------------------
 
 def test_exercise_media_resolves_name_then_fetches(fake):
-    fake.set("/exercises", [_exercise("e1", "Press Banca")])
+    fake.set(RESOLVE, matched(_exercise("e1", "Press Banca")))
     fake.set("/exercises/e1/media", {"video_url_1": "https://y/1", "video_url_2": None, "image_url": "https://i/1"})
-    out = read_tools.get_exercise_media({"exercise_name": "press"}, "u", None)
+    out = read_tools.get_exercise_media({"exercise_name": "Press Banca"}, "u", None)
     assert out == {
         "exercise": "Press Banca",
         "videos": ["https://y/1"],
@@ -200,7 +202,7 @@ def test_exercise_media_resolves_name_then_fetches(fake):
 
 
 def test_exercise_media_unknown_exercise(fake):
-    fake.set("/exercises", [_exercise("e1", "Press Banca")])
+    fake.set(RESOLVE, unknown())
     out = read_tools.get_exercise_media({"exercise_name": "zzz"}, "u", None)
     assert "error" in out
 

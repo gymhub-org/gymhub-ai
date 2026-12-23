@@ -37,7 +37,7 @@ def get_exercise_prs(exercise_name: Optional[str] = None) -> dict:
     """Devuelve los récords personales del usuario por ejercicio: el máximo de los últimos 60 días
     o, si no hay registros en ese periodo, el máximo histórico.
 
-    Si se especifica exercise_name se filtra por nombre (búsqueda parcial).
+    Si se especifica exercise_name se filtra por ese ejercicio (nombre exacto, en español o inglés).
     Incluye músculo trabajado, valor máximo, unidad y fecha del récord.
     """
     return read_tools.get_exercise_prs({"exercise_name": exercise_name}, USER_ID, None)
@@ -70,7 +70,7 @@ def get_exercise_history(exercise_name: str, days: int = 90) -> dict:
     """Serie temporal de todos los sets de un ejercicio concreto, agrupados por sesión.
 
     Devuelve cada sesión con su fecha y lista de sets (valor y unidad).
-    Usa búsqueda parcial por nombre; devuelve error si no se encuentra el ejercicio.
+    El nombre debe ser exacto (español o inglés). Si es ambiguo devuelve los candidatos; si no existe, un error: usa list_exercises.
     """
     return read_tools.get_exercise_history(
         {"exercise_name": exercise_name, "days": days}, USER_ID, None
@@ -234,7 +234,7 @@ def list_exercises(muscle_name: Optional[str] = None) -> dict:
 def get_exercise_media(exercise_name: str) -> dict:
     """Vídeos tutoriales (YouTube) e imagen de un ejercicio, para enseñar la técnica.
 
-    exercise_name: búsqueda parcial por nombre. Devuelve error si el ejercicio no existe.
+    exercise_name: nombre exacto (español o inglés). Si es ambiguo devuelve los candidatos; si no existe, un error.
     """
     return read_tools.get_exercise_media({"exercise_name": exercise_name}, USER_ID, None)
 
@@ -262,7 +262,8 @@ def create_workout(
 ) -> dict:
     """Crea un nuevo workout en GymHub con ejercicios y series.
 
-    Los nombres de ejercicio se resuelven automáticamente por búsqueda parcial en la DB.
+    Los nombres de ejercicio se resuelven en el backend (nombre exacto, español o inglés). Si uno es ambiguo
+    se devuelven los candidatos y no se crea nada: pregunta al usuario cuál es.
     El workout se sincroniza con Google Calendar automáticamente tras la creación.
 
     exercises: lista de objetos con {exercise_name, sets: [{value, measurement}]}

@@ -362,6 +362,68 @@
         "title": "ExerciseCreate",
         "type": "object"
       },
+      "ExerciseEntry": {
+        "description": "An exercise as listed by ``GET /exercises``: the old fields plus its catalog identity.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name in the request locale",
+            "title": "Display Name"
+          },
+          "id": {
+            "description": "Unique identifier of the exercise",
+            "title": "Id",
+            "type": "string"
+          },
+          "muscle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Muscle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details of the associated muscle group"
+          },
+          "muscle_id": {
+            "description": "ID of the muscle group this exercise targets",
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the exercise (e.g., 'Press Banca')",
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable identifier, never shown",
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_id",
+          "id"
+        ],
+        "title": "ExerciseEntry",
+        "type": "object"
+      },
       "ExerciseFrequency": {
         "description": "Schema for exercise frequency analytics.",
         "properties": {
@@ -668,6 +730,51 @@
         "title": "ExerciseRequestUserInfo",
         "type": "object"
       },
+      "ExerciseResolution": {
+        "description": "Answer of ``GET /exercises/resolve``: one match, the candidates of an ambiguous text, or neither.",
+        "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExerciseEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the status is 'ambiguous'",
+            "title": "Candidates"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseEntry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the status is 'matched'"
+          },
+          "status": {
+            "enum": [
+              "matched",
+              "ambiguous",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ExerciseResolution",
+        "type": "object"
+      },
       "ExerciseSet": {
         "description": "Schema for returning exercise set details.",
         "properties": {
@@ -782,6 +889,7 @@
         "properties": {
           "message": {
             "description": "Feedback message from the user",
+            "maxLength": 2000,
             "minLength": 5,
             "title": "Message",
             "type": "string"
@@ -1243,6 +1351,51 @@
         "title": "MuscleCreate",
         "type": "object"
       },
+      "MuscleEntry": {
+        "description": "A muscle as listed by ``GET /muscles``: the old fields plus its catalog identity.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name in the request locale",
+            "title": "Display Name"
+          },
+          "id": {
+            "description": "Unique identifier of the muscle group",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the muscle group (e.g., 'pecho', 'hombro')",
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable English identifier (e.g. 'chest')",
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "MuscleEntry",
+        "type": "object"
+      },
       "MuscleUpdate": {
         "description": "Schema for renaming a muscle group.",
         "properties": {
@@ -1598,6 +1751,18 @@
             "title": "Is Root",
             "type": "integer"
           },
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chosen language (es, en); null = not chosen yet",
+            "title": "Locale"
+          },
           "name": {
             "description": "User's full name",
             "title": "Name",
@@ -1622,6 +1787,38 @@
           "id"
         ],
         "title": "User",
+        "type": "object"
+      },
+      "UserLocale": {
+        "properties": {
+          "locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          }
+        },
+        "title": "UserLocale",
+        "type": "object"
+      },
+      "UserLocaleUpdate": {
+        "description": "Body of ``PUT /users/me/locale``.",
+        "properties": {
+          "locale": {
+            "description": "One of the supported locales (es, en)",
+            "title": "Locale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "locale"
+        ],
+        "title": "UserLocaleUpdate",
         "type": "object"
       },
       "UserUpdate": {
@@ -1983,7 +2180,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "f99363ea0feab1c3c36f094d50df96c48bbefeb8"
+    "x-gymhub-backend-commit": "14339d3fd3670b43521af41d2a2dbfc3c4193cdd"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3455,7 +3652,7 @@
     },
     "/exercises": {
       "get": {
-        "description": "Retrieves a list of exercises, optionally filtered by muscle ID.\nAccessible only by authenticated users.",
+        "description": "Retrieves a list of exercises, optionally filtered by muscle ID.\nAccessible only by authenticated users. ``display_name`` is in the locale of ``?lang=``,\nelse the user's locale, else ``Accept-Language``, else ``en``.",
         "operationId": "get_exercises_exercises_get",
         "parameters": [
           {
@@ -3473,6 +3670,38 @@
               ],
               "title": "Muscle Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
           }
         ],
         "responses": {
@@ -3481,7 +3710,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Exercise"
+                    "$ref": "#/components/schemas/ExerciseEntry"
                   },
                   "title": "Response Get Exercises Exercises Get",
                   "type": "array"
@@ -3606,6 +3835,106 @@
           }
         ],
         "summary": "Reset All Data",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/resolve": {
+      "get": {
+        "description": "Resolve free text to one exercise: ``matched``, ``ambiguous`` (with candidates) or ``unknown``.\n\nNever creates or changes anything and never guesses: an ambiguous text lists its candidates.\nThe text is looked up in the request locale first, then in every locale.",
+        "operationId": "resolve_exercise_exercises_resolve_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "text",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Muscle id or name that narrows several matches",
+            "in": "query",
+            "name": "muscle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Muscle id or name that narrows several matches",
+              "title": "Muscle"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseResolution"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Exercise",
         "tags": [
           "exercises"
         ]
@@ -4122,15 +4451,49 @@
     },
     "/muscles": {
       "get": {
-        "description": "Retrieves a list of all available muscle groups (pure read).",
+        "description": "Retrieves a list of all available muscle groups (pure read).\n\n``display_name`` is in the locale of ``?lang=``, else ``Accept-Language``, else ``en``.",
         "operationId": "get_muscles_muscles_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/Muscle"
+                    "$ref": "#/components/schemas/MuscleEntry"
                   },
                   "title": "Response Get Muscles Muscles Get",
                   "type": "array"
@@ -4138,6 +4501,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Muscles",
@@ -4290,6 +4663,53 @@
         "summary": "Update Muscle",
         "tags": [
           "exercises"
+        ]
+      }
+    },
+    "/users/me/locale": {
+      "put": {
+        "description": "Choose the language of the current user (``es`` or ``en``); 422 for anything else.",
+        "operationId": "set_locale_users_me_locale_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserLocaleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserLocale"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Locale",
+        "tags": [
+          "users"
         ]
       }
     },
