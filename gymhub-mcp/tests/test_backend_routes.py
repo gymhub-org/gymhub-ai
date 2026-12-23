@@ -13,14 +13,19 @@ import pytest
 
 import backend_client
 import write_tools
-from conftest import BACKEND_ROUTES, _route_matches
+from contract_support import CONTRACT, ContractViolation
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CLIENT_METHODS = {"get": "GET", "post": "POST", "put": "PUT", "delete": "DELETE"}
 
 
 def _tool_calls():
-    """Yield (file, line, method, path) for each literal ``backend_client.<verb>(path, ...)``."""
+    for name, line, method, path, _node in _calls_with_nodes():
+        yield name, line, method, path
+
+
+def _calls_with_nodes():
+    """Yield (file, line, method, path, call) for each literal ``backend_client.<verb>(path, ...)``."""
     for name in ("read_tools.py", "write_tools.py"):
         tree = ast.parse((ROOT / name).read_text())
         for node in ast.walk(tree):
@@ -36,7 +41,31 @@ def _tool_calls():
                 path = "".join(p.value if isinstance(p, ast.Constant) else "x" for p in arg.values)
             else:
                 continue
-            yield name, node.lineno, CLIENT_METHODS[node.func.attr], path
+            yield name, node.lineno, CLIENT_METHODS[node.func.attr], path, node
+
+
+def _literal_keys(node):
+    if isinstance(node, ast.Dict) and all(isinstance(k, ast.Constant) for k in node.keys):
+        return {k.value for k in node.keys}
+    return None
+
+
+def _tool_payloads():
+    """Yield (file, line, method, path, kind, keys) for each literal query dict or JSON body."""
+    for name, line, method, path, node in _calls_with_nodes():
+        args = list(node.args[1:])
+        if method == "GET" and args:
+            queries = [args[0]]
+        else:
+            queries = [kw.value for kw in node.keywords if kw.arg == "params"]
+        bodies = [kw.value for kw in node.keywords if kw.arg == "json"]
+        if method in ("POST", "PUT") and args:
+            bodies.append(args[0])
+        for kind, nodes in (("query", queries), ("body", bodies)):
+            for item in nodes:
+                keys = _literal_keys(item)
+                if keys is not None:
+                    yield name, line, method, path, kind, keys
 
 
 def test_the_scan_finds_the_tool_calls():
@@ -45,12 +74,29 @@ def test_the_scan_finds_the_tool_calls():
 
 @pytest.mark.parametrize("file,line,method,path", list(_tool_calls()))
 def test_every_tool_path_is_a_backend_route(file, line, method, path):
-    assert _route_matches(method, path), f"{file}:{line} calls {method} {path}, not a backend route"
+    assert CONTRACT.find(method, path), f"{file}:{line} calls {method} {path}, not a backend route"
+
+
+@pytest.mark.parametrize("file,line,method,path,kind,keys", list(_tool_payloads()))
+def test_every_literal_query_param_and_body_field_is_declared_by_the_backend(file, line, method, path, kind, keys):
+    op = CONTRACT.find(method, path)
+    if kind == "query":
+        declared = set(op.parameters)
+    else:
+        schema = op.deref(op.request_schema())
+        declared = set(schema["properties"])
+    assert keys <= declared, f"{file}:{line} {method} {path} sends {sorted(keys - declared)} (declared: {sorted(declared)})"
+
+
+def test_the_scan_finds_literal_payloads():
+    kinds = {kind for *_rest, kind, _keys in _tool_payloads()}
+    assert kinds == {"query", "body"}
 
 
 def test_fake_rejects_a_route_the_backend_does_not_have(fake):
-    with pytest.raises(AssertionError, match="no route"):
+    with pytest.raises(ContractViolation, match="no route"):
         fake.get("/does-not-exist")
+    fake.violations.clear()  # expected here
 
 
 def test_fake_answers_307_to_a_post_without_the_trailing_slash(fake):
@@ -63,8 +109,9 @@ def test_fake_follows_the_redirect_of_a_get(fake):
     assert fake.get("/weight") == []
 
 
-def test_routes_table_has_trailing_slash_routes():
-    assert ("POST", "/weight/") in BACKEND_ROUTES
+def test_the_snapshot_has_the_trailing_slash_routes():
+    assert CONTRACT.find("POST", "/weight/")
+    assert CONTRACT.find("POST", "/weight") is None
 
 
 def test_a_post_redirect_is_never_followed(monkeypatch):
