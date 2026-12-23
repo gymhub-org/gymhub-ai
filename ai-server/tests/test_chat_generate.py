@@ -1,0 +1,328 @@
+"""``_generate``: the Gemini <-> MCP tool loop, with a scripted Gemini and a fake MCP session.
+
+Only the two outside systems are replaced (Gemini client, MCP stdio subprocess); the loop,
+the SSE framing, the persistence through the backend fake and the error handling are real.
+"""
+
+import json
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
+import pytest
+
+import chat
+from auth import AuthUser
+
+USER = AuthUser(id="user-1", name="Test User", token="jwt-1")
+
+
+# ---------------------------------------------------------------------------
+# Fakes
+# ---------------------------------------------------------------------------
+
+def text(value: str):
+    return SimpleNamespace(text=value, function_call=None)
+
+
+def call(name: str, args="__default__"):
+    args = {"x": 1} if args == "__default__" else args
+    return SimpleNamespace(text="", function_call=SimpleNamespace(name=name, args=args))
+
+
+def chunk(*parts):
+    return SimpleNamespace(candidates=[SimpleNamespace(content=SimpleNamespace(parts=list(parts)))])
+
+
+class Turn:
+    """One streamed Gemini answer: chunks, then optionally an exception."""
+
+    def __init__(self, *chunks, then=None, at_start=None):
+        self.chunks, self.then, self.at_start = chunks, then, at_start
+
+
+class FakeGemini:
+    def __init__(self, turns, fallback=None):
+        self.turns = list(turns)
+        self.requests = []  # (model, number of contents, config) per streamed turn
+        self.contents = []  # snapshot of the conversation sent on each turn
+        self.fallback = fallback
+        self.fallback_calls = 0
+        self.aio = SimpleNamespace(models=SimpleNamespace(generate_content_stream=self._stream))
+        self.models = SimpleNamespace(generate_content=self._fallback)
+
+    async def _stream(self, model, contents, config):
+        self.requests.append((model, len(contents), config))
+        self.contents.append(list(contents))
+        turn = self.turns.pop(0)
+        if turn.at_start:
+            raise turn.at_start
+
+        async def gen():
+            for item in turn.chunks:
+                yield item
+            if turn.then:
+                raise turn.then
+        return gen()
+
+    def _fallback(self, model, contents, config):
+        self.fallback_calls += 1
+        if isinstance(self.fallback, BaseException):
+            raise self.fallback
+        return SimpleNamespace(text=self.fallback)
+
+
+class FakeSession:
+    instances = []
+
+    def __init__(self, read, write):
+        self.calls = []
+        self.results = {}  # tool name -> text, or an exception to raise
+        FakeSession.instances.append(self)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def initialize(self):
+        pass
+
+    async def list_tools(self):
+        tool = SimpleNamespace(name="get_workouts", description="d",
+                               inputSchema={"properties": {"days": {"type": "integer"}}})
+        return SimpleNamespace(tools=[tool])
+
+    async def call_tool(self, name, args):
+        self.calls.append((name, args))
+        result = self.results.get(name, '{"ok": true}')
+        if isinstance(result, BaseException):
+            raise result
+        return SimpleNamespace(content=[SimpleNamespace(text=result)] if result is not None else [])
+
+
+class FakeRequest:
+    def __init__(self, disconnect_after=None):
+        self.checks = 0
+        self.disconnect_after = disconnect_after
+
+    async def is_disconnected(self):
+        self.checks += 1
+        return self.disconnect_after is not None and self.checks > self.disconnect_after
+
+
+@pytest.fixture
+def stack(monkeypatch, fake_backend):
+    """Patch the Gemini client and the MCP subprocess; returns a runner."""
+    FakeSession.instances = []
+    spawned = {}
+
+    @asynccontextmanager
+    async def fake_stdio(params):
+        spawned["params"] = params
+        yield "read", "write"
+
+    monkeypatch.setattr(chat, "stdio_client", fake_stdio)
+    monkeypatch.setattr(chat, "ClientSession", FakeSession)
+    ns = SimpleNamespace(spawned=spawned, backend=fake_backend)
+
+    def install(gemini):
+        monkeypatch.setattr(chat, "_get_client", lambda: gemini)
+        ns.gemini = gemini
+        return gemini
+
+    async def run(request=None, history=None, message="¿cómo voy?"):
+        events = []
+        async for raw in chat._generate(message, USER, request or FakeRequest(), history or []):
+            assert raw.startswith("data: ") and raw.endswith("\n\n")
+            events.append(json.loads(raw[len("data: "):]))
+        return events
+
+    ns.install, ns.run = install, run
+    return ns
+
+
+def kinds(events):
+    return [e["type"] for e in events]
+
+
+def assistant_messages(backend):
+    return [m["content"] for m in backend.history if m["role"] == "assistant"]
+
+
+# ---------------------------------------------------------------------------
+# Happy paths
+# ---------------------------------------------------------------------------
+
+async def test_a_text_answer_streams_thinking_text_done_and_is_saved(stack):
+    stack.install(FakeGemini([Turn(chunk(text("Hola ")), chunk(text("Ivan")))]))
+    events = await stack.run()
+    assert events == [{"type": "thinking"}, {"type": "text", "text": "Hola "},
+                      {"type": "text", "text": "Ivan"}, {"type": "done"}]
+    assert assistant_messages(stack.backend) == ["Hola Ivan"]
+
+
+async def test_a_function_call_runs_the_tool_and_feeds_the_result_back(stack):
+    gemini = stack.install(FakeGemini([
+        Turn(chunk(call("get_workouts", {"days": 7}))),
+        Turn(chunk(text("Entrenaste 3 veces"))),
+    ]))
+    events = await stack.run()
+    assert kinds(events) == ["thinking", "thinking", "text", "done"]
+    assert FakeSession.instances[0].calls == [("get_workouts", {"days": 7})]
+    assert len(gemini.requests) == 2
+    # The second turn carries the model's call and the tool's answer.
+    sent = gemini.contents[1]
+    assert sent[-2].role == "model" and sent[-2].parts[0].function_call.name == "get_workouts"
+    response = sent[-1].parts[0].function_response
+    assert (response.name, response.response) == ("get_workouts", {"result": '{"ok": true}'})
+    assert assistant_messages(stack.backend) == ["Entrenaste 3 veces"]
+
+
+async def test_history_and_the_new_message_open_the_conversation(stack):
+    gemini = stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    history = [{"role": "user", "content": "antes"}, {"role": "assistant", "content": "vale"}]
+    await stack.run(history=history, message="ahora")
+    roles_and_texts = [(c.role, c.parts[0].text) for c in gemini.contents[0]]
+    assert roles_and_texts == [("user", "antes"), ("model", "vale"), ("user", "ahora")]
+
+
+async def test_the_mcp_subprocess_gets_the_user_token_and_no_server_secrets(stack, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-gemini")
+    monkeypatch.setenv("SECRET_KEY", "secret-jwt")
+    stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    await stack.run()
+    env = stack.spawned["params"].env
+    assert env["GYMHUB_TOKEN"] == "jwt-1" and env["GYMHUB_USER_ID"] == "user-1"
+    assert "GEMINI_API_KEY" not in env and "SECRET_KEY" not in env
+
+
+async def test_the_model_receives_the_tools_the_mcp_server_lists(stack):
+    gemini = stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    await stack.run()
+    declarations = gemini.requests[0][2].tools[0].function_declarations
+    assert [d.name for d in declarations] == ["get_workouts"]
+
+
+async def test_parts_of_a_chunk_without_candidates_are_ignored(stack):
+    stack.install(FakeGemini([Turn(SimpleNamespace(candidates=[]), chunk(text("ok")))]))
+    assert kinds(await stack.run()) == ["thinking", "text", "done"]
+
+
+# ---------------------------------------------------------------------------
+# Tool loop cap and fallback
+# ---------------------------------------------------------------------------
+
+async def test_a_model_that_never_stops_calling_tools_gets_the_no_tools_fallback(stack, monkeypatch):
+    monkeypatch.setattr(chat, "MAX_TOOL_ITERATIONS", 3)
+    gemini = stack.install(FakeGemini([Turn(chunk(call("get_workouts")))] * 3, fallback="Resumen final"))
+    events = await stack.run()
+    assert len(gemini.requests) == 3 and gemini.fallback_calls == 1
+    assert events[-2:] == [{"type": "text", "text": "Resumen final"}, {"type": "done"}]
+    assert assistant_messages(stack.backend) == ["Resumen final"]
+    assert len(FakeSession.instances[0].calls) == 3
+
+
+async def test_when_the_fallback_also_fails_the_user_gets_an_error_then_done(stack, monkeypatch):
+    monkeypatch.setattr(chat, "MAX_TOOL_ITERATIONS", 2)
+    stack.install(FakeGemini([Turn(chunk(call("get_workouts")))] * 2, fallback=RuntimeError("quota")))
+    events = await stack.run()
+    assert kinds(events)[-2:] == ["error", "done"]
+    assert assistant_messages(stack.backend) == []
+
+
+async def test_an_empty_fallback_answer_is_an_error_not_an_empty_message(stack, monkeypatch):
+    monkeypatch.setattr(chat, "MAX_TOOL_ITERATIONS", 1)
+    stack.install(FakeGemini([Turn(chunk(call("get_workouts")))], fallback="   "))
+    events = await stack.run()
+    assert kinds(events)[-2:] == ["error", "done"]
+    assert assistant_messages(stack.backend) == []
+
+
+# ---------------------------------------------------------------------------
+# Gemini failures
+# ---------------------------------------------------------------------------
+
+async def test_gemini_failing_at_the_first_chunk_is_an_error_then_done(stack):
+    stack.install(FakeGemini([Turn(at_start=RuntimeError("503 overloaded"))]))
+    events = await stack.run()
+    assert events == [{"type": "thinking"}, {"type": "error", "message": "503 overloaded"}, {"type": "done"}]
+    assert assistant_messages(stack.backend) == []
+
+
+async def test_gemini_failing_mid_stream_keeps_the_partial_text_unsaved(stack):
+    stack.install(FakeGemini([Turn(chunk(text("Entrenaste ")), then=TimeoutError("read timeout"))]))
+    events = await stack.run()
+    assert kinds(events) == ["thinking", "text", "error", "done"]
+    assert events[2]["message"] == "read timeout"
+    assert assistant_messages(stack.backend) == []
+
+
+async def test_an_exception_group_is_unwrapped_to_a_readable_message(stack):
+    group = BaseExceptionGroup("unhandled errors in a TaskGroup", [ValueError("MCP server crashed")])
+    stack.install(FakeGemini([Turn(at_start=group)]))
+    events = await stack.run()
+    assert events[-2] == {"type": "error", "message": "MCP server crashed"}
+
+
+async def test_cancellation_is_not_swallowed(stack):
+    import asyncio
+
+    stack.install(FakeGemini([Turn(at_start=asyncio.CancelledError())]))
+    with pytest.raises(asyncio.CancelledError):
+        await stack.run()
+
+
+# ---------------------------------------------------------------------------
+# Odd model output
+# ---------------------------------------------------------------------------
+
+async def test_an_empty_tool_result_is_sent_as_an_empty_object(stack, monkeypatch):
+    async def empty(self, name, args):
+        return SimpleNamespace(content=[])
+
+    monkeypatch.setattr(FakeSession, "call_tool", empty)
+    stack.install(FakeGemini([Turn(chunk(call("get_workouts"))), Turn(chunk(text("ok")))]))
+    await stack.run()
+    assert stack.gemini.contents[1][-1].parts[0].function_response.response == {"result": "{}"}
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: a model turn with no text and no function call is saved as an "
+                   "empty assistant message and the user gets no answer and no error")
+async def test_an_empty_model_turn_is_not_saved_and_the_user_gets_an_error(stack):
+    stack.install(FakeGemini([Turn(chunk(text("")))], fallback=""))
+    events = await stack.run()
+    assert assistant_messages(stack.backend) == []
+    assert "error" in kinds(events)
+
+
+@pytest.mark.xfail(strict=True, reason="BUG: a tool that raises aborts the whole answer; the error should go "
+                   "back to the model as a function response so it can tell the user")
+async def test_a_failing_tool_call_goes_back_to_the_model(stack, monkeypatch):
+    async def boom(self, name, args):
+        raise RuntimeError("MCP transport closed")
+
+    monkeypatch.setattr(FakeSession, "call_tool", boom)
+    stack.install(FakeGemini([Turn(chunk(call("get_workouts"))), Turn(chunk(text("No pude leer tus datos")))]))
+    events = await stack.run()
+    assert assistant_messages(stack.backend) == ["No pude leer tus datos"]
+    assert "error" not in kinds(events)
+
+
+# ---------------------------------------------------------------------------
+# Client disconnect
+# ---------------------------------------------------------------------------
+
+async def test_a_client_gone_before_the_first_turn_gets_nothing_and_gemini_is_not_called(stack):
+    gemini = stack.install(FakeGemini([Turn(chunk(text("never")))]))
+    events = await stack.run(request=FakeRequest(disconnect_after=0))
+    assert events == [] and gemini.requests == []
+    assert assistant_messages(stack.backend) == []
+
+
+async def test_a_client_gone_mid_stream_stops_without_done_or_saving(stack):
+    stack.install(FakeGemini([Turn(chunk(text("a")), chunk(text("b")), chunk(text("c")))]))
+    # 1st check before the turn, 2nd after the first chunk: gone.
+    events = await stack.run(request=FakeRequest(disconnect_after=1))
+    assert kinds(events) == ["thinking"]
+    assert assistant_messages(stack.backend) == []
