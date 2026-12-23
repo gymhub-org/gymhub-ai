@@ -1,0 +1,5536 @@
+{
+  "components": {
+    "schemas": {
+      "AnalyticsSummary": {
+        "description": "KPI summary with current and previous period for trend comparison.",
+        "properties": {
+          "avg_duration_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Duration Min"
+          },
+          "pr_count": {
+            "title": "Pr Count",
+            "type": "integer"
+          },
+          "prev_avg_duration_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Avg Duration Min"
+          },
+          "prev_pr_count": {
+            "title": "Prev Pr Count",
+            "type": "integer"
+          },
+          "prev_total_volume_kg": {
+            "title": "Prev Total Volume Kg",
+            "type": "number"
+          },
+          "prev_workout_count": {
+            "title": "Prev Workout Count",
+            "type": "integer"
+          },
+          "total_volume_kg": {
+            "title": "Total Volume Kg",
+            "type": "number"
+          },
+          "workout_count": {
+            "title": "Workout Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "workout_count",
+          "prev_workout_count",
+          "total_volume_kg",
+          "prev_total_volume_kg",
+          "avg_duration_min",
+          "prev_avg_duration_min",
+          "pr_count",
+          "prev_pr_count"
+        ],
+        "title": "AnalyticsSummary",
+        "type": "object"
+      },
+      "ChatMemoryCreate": {
+        "description": "Payload to upsert a memory fact (by key) for the current user.",
+        "properties": {
+          "key": {
+            "description": "Short label, e.g. 'objetivo'",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "description": "Fact to remember",
+            "maxLength": 500,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "title": "ChatMemoryCreate",
+        "type": "object"
+      },
+      "ChatMemoryItem": {
+        "description": "A stored memory fact returned to the assistant.",
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "value"
+        ],
+        "title": "ChatMemoryItem",
+        "type": "object"
+      },
+      "ChatMessageCreate": {
+        "description": "Payload to record a chat message. Only user/assistant turns may be stored: a stored\n``system`` message would be replayed to the model as trusted instructions.",
+        "properties": {
+          "content": {
+            "description": "Message text content",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "description": "Message role: 'user' or 'assistant'",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatMessageCreate",
+        "type": "object"
+      },
+      "ChatMessageItem": {
+        "description": "A single chat message exchanged with the assistant.",
+        "properties": {
+          "content": {
+            "description": "Message text content",
+            "title": "Content",
+            "type": "string"
+          },
+          "role": {
+            "description": "Message role: 'user' or 'assistant'",
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatMessageItem",
+        "type": "object"
+      },
+      "ChatUsageInfo": {
+        "description": "Rate-limit usage for the current user within the active time window.",
+        "properties": {
+          "is_root": {
+            "default": false,
+            "description": "Root users are exempt from the limit",
+            "title": "Is Root",
+            "type": "boolean"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Allowed messages per window (None = unlimited)",
+            "title": "Limit"
+          },
+          "reset_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISO timestamp when the window resets",
+            "title": "Reset At"
+          },
+          "used": {
+            "description": "Messages sent in the current window",
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "used"
+        ],
+        "title": "ChatUsageInfo",
+        "type": "object"
+      },
+      "CreatedHealthActivity": {
+        "properties": {
+          "activity_name": {
+            "title": "Activity Name",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activity_name",
+          "date"
+        ],
+        "title": "CreatedHealthActivity",
+        "type": "object"
+      },
+      "DailyHealth": {
+        "description": "Schema for returning a health provider daily activity summary.",
+        "properties": {
+          "calories_out": {
+            "default": 0,
+            "title": "Calories Out",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "distance_km": {
+            "default": 0.0,
+            "title": "Distance Km",
+            "type": "number"
+          },
+          "floors": {
+            "default": 0,
+            "title": "Floors",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "minutes_fairly_active": {
+            "default": 0,
+            "title": "Minutes Fairly Active",
+            "type": "integer"
+          },
+          "minutes_lightly_active": {
+            "default": 0,
+            "title": "Minutes Lightly Active",
+            "type": "integer"
+          },
+          "minutes_sedentary": {
+            "default": 0,
+            "title": "Minutes Sedentary",
+            "type": "integer"
+          },
+          "minutes_very_active": {
+            "default": 0,
+            "title": "Minutes Very Active",
+            "type": "integer"
+          },
+          "resting_heart_rate": {
+            "default": 0,
+            "title": "Resting Heart Rate",
+            "type": "integer"
+          },
+          "steps": {
+            "default": 0,
+            "title": "Steps",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "date"
+        ],
+        "title": "DailyHealth",
+        "type": "object"
+      },
+      "Exercise": {
+        "description": "Schema for returning exercise details.",
+        "properties": {
+          "id": {
+            "description": "Unique identifier of the exercise",
+            "title": "Id",
+            "type": "string"
+          },
+          "muscle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Muscle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details of the associated muscle group"
+          },
+          "muscle_id": {
+            "description": "ID of the muscle group this exercise targets",
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the exercise (e.g., 'Press Banca')",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_id",
+          "id"
+        ],
+        "title": "Exercise",
+        "type": "object"
+      },
+      "ExerciseCreate": {
+        "description": "Schema for creating a new exercise.",
+        "properties": {
+          "muscle_id": {
+            "description": "ID of the muscle group this exercise targets",
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the exercise (e.g., 'Press Banca')",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_id"
+        ],
+        "title": "ExerciseCreate",
+        "type": "object"
+      },
+      "ExerciseFrequency": {
+        "description": "Schema for exercise frequency analytics.",
+        "properties": {
+          "count": {
+            "description": "Number of times the exercise was performed",
+            "title": "Count",
+            "type": "integer"
+          },
+          "exercise_name": {
+            "description": "Name of the exercise",
+            "title": "Exercise Name",
+            "type": "string"
+          },
+          "muscle_name": {
+            "description": "Name of the muscle group targeted",
+            "title": "Muscle Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_name",
+          "count",
+          "muscle_name"
+        ],
+        "title": "ExerciseFrequency",
+        "type": "object"
+      },
+      "ExerciseMedia": {
+        "description": "Cached media URLs for an exercise (YouTube videos + Google image).",
+        "properties": {
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "video_url_1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url 1"
+          },
+          "video_url_2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url 2"
+          }
+        },
+        "title": "ExerciseMedia",
+        "type": "object"
+      },
+      "ExerciseRequestCreate": {
+        "description": "Schema for submitting a new exercise or muscle request.",
+        "properties": {
+          "exercise_name": {
+            "title": "Exercise Name",
+            "type": "string"
+          },
+          "muscle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Id"
+          },
+          "muscle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Name"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "exercise_name"
+        ],
+        "title": "ExerciseRequestCreate",
+        "type": "object"
+      },
+      "ExerciseRequestResponse": {
+        "description": "Schema for returning exercise request details.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "exercise_name": {
+            "title": "Exercise Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "muscle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Muscle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "muscle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Id"
+          },
+          "muscle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Name"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "requested_by": {
+            "$ref": "#/components/schemas/ExerciseRequestUserInfo"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "exercise_name",
+          "status",
+          "created_at",
+          "requested_by"
+        ],
+        "title": "ExerciseRequestResponse",
+        "type": "object"
+      },
+      "ExerciseRequestReview": {
+        "description": "Schema for rejecting a request with an optional reason.",
+        "properties": {
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          }
+        },
+        "title": "ExerciseRequestReview",
+        "type": "object"
+      },
+      "ExerciseRequestUpdate": {
+        "description": "Schema for editing an exercise request's fields.",
+        "properties": {
+          "exercise_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Name"
+          },
+          "muscle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Id"
+          },
+          "muscle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Name"
+          }
+        },
+        "title": "ExerciseRequestUpdate",
+        "type": "object"
+      },
+      "ExerciseRequestUserInfo": {
+        "description": "Minimal user info embedded in exercise request responses.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "title": "ExerciseRequestUserInfo",
+        "type": "object"
+      },
+      "ExerciseSet": {
+        "description": "Schema for returning exercise set details.",
+        "properties": {
+          "exercise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exercise"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details of the associated exercise"
+          },
+          "exercise_id": {
+            "description": "ID of the exercise performed in this set",
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "id": {
+            "description": "Unique identifier of the exercise set",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_completed": {
+            "default": false,
+            "description": "Whether the exercise set was completed",
+            "title": "Is Completed",
+            "type": "boolean"
+          },
+          "measurement": {
+            "description": "Unit of measurement (e.g., 'kg', 'rep', 's')",
+            "title": "Measurement",
+            "type": "string"
+          },
+          "value": {
+            "description": "Recorded value for the set (e.g., '45-40', '10')",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "value",
+          "measurement",
+          "id"
+        ],
+        "title": "ExerciseSet",
+        "type": "object"
+      },
+      "ExerciseSetCreate": {
+        "description": "Schema for creating a new exercise set.",
+        "properties": {
+          "exercise_id": {
+            "description": "ID of the exercise performed in this set",
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "is_completed": {
+            "default": false,
+            "description": "Whether the exercise set was completed",
+            "title": "Is Completed",
+            "type": "boolean"
+          },
+          "measurement": {
+            "description": "Unit of measurement (e.g., 'kg', 'rep', 's')",
+            "title": "Measurement",
+            "type": "string"
+          },
+          "value": {
+            "description": "Recorded value for the set (e.g., '45-40', '10')",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "value",
+          "measurement"
+        ],
+        "title": "ExerciseSetCreate",
+        "type": "object"
+      },
+      "ExerciseUpdate": {
+        "description": "Schema for renaming an exercise or reassigning its muscle group.",
+        "properties": {
+          "muscle_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New muscle group ID",
+            "title": "Muscle Id"
+          },
+          "name": {
+            "description": "New name for the exercise",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ExerciseUpdate",
+        "type": "object"
+      },
+      "FeedbackCreate": {
+        "properties": {
+          "message": {
+            "description": "Feedback message from the user",
+            "minLength": 5,
+            "title": "Message",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional 1\u20135 rating",
+            "title": "Rating"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "FeedbackCreate",
+        "type": "object"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "user_email": {
+            "title": "User Email",
+            "type": "string"
+          },
+          "user_name": {
+            "title": "User Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message",
+          "rating",
+          "created_at",
+          "user_name",
+          "user_email"
+        ],
+        "title": "FeedbackResponse",
+        "type": "object"
+      },
+      "GoogleAuthRequest": {
+        "description": "Schema for Google OAuth code exchange request.",
+        "properties": {
+          "code": {
+            "description": "Authorization code from Google OAuth",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "GoogleAuthRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthBulkSyncResponse": {
+        "properties": {
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/SyncIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "not_found": {
+            "default": 0,
+            "title": "Not Found",
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SyncOutcome"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "synced": {
+            "default": 0,
+            "title": "Synced",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outcome",
+          "correlation_id"
+        ],
+        "title": "HealthBulkSyncResponse",
+        "type": "object"
+      },
+      "HealthCreateMissingResponse": {
+        "properties": {
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "created": {
+            "default": 0,
+            "title": "Created",
+            "type": "integer"
+          },
+          "created_activities": {
+            "items": {
+              "$ref": "#/components/schemas/CreatedHealthActivity"
+            },
+            "title": "Created Activities",
+            "type": "array"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/SyncIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SyncOutcome"
+          }
+        },
+        "required": [
+          "outcome",
+          "correlation_id"
+        ],
+        "title": "HealthCreateMissingResponse",
+        "type": "object"
+      },
+      "HealthData": {
+        "description": "Schema for returning health provider activity details.",
+        "properties": {
+          "activity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Unknown",
+            "description": "Name of the provider activity",
+            "title": "Activity Name"
+          },
+          "azm_cardio": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "description": "Active Zone Minutes in Cardio zone",
+            "title": "Azm Cardio"
+          },
+          "azm_fat_burn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "description": "Active Zone Minutes in Fat Burn zone",
+            "title": "Azm Fat Burn"
+          },
+          "azm_peak": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "description": "Active Zone Minutes in Peak zone",
+            "title": "Azm Peak"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "description": "Total calories burned",
+            "title": "Calories"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0.0,
+            "description": "Distance covered in kilometers",
+            "title": "Distance Km"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "description": "Duration of the activity in milliseconds",
+            "title": "Duration Ms"
+          },
+          "elevation_gain_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0.0,
+            "description": "Elevation gain in meters",
+            "title": "Elevation Gain M"
+          },
+          "has_gps": {
+            "default": false,
+            "description": "Whether this activity has a GPS route available",
+            "title": "Has Gps",
+            "type": "boolean"
+          },
+          "health_log_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Provider's internal activity ID",
+            "title": "Health Log Id"
+          },
+          "heart_rate_avg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "description": "Average heart rate during activity",
+            "title": "Heart Rate Avg"
+          },
+          "id": {
+            "description": "Unique identifier of the health data record",
+            "title": "Id",
+            "type": "string"
+          },
+          "workout_id": {
+            "description": "ID of the associated workout",
+            "title": "Workout Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workout_id"
+        ],
+        "title": "HealthData",
+        "type": "object"
+      },
+      "MaxLift": {
+        "description": "Schema for maximum lift records.",
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "exercise_name": {
+            "title": "Exercise Name",
+            "type": "string"
+          },
+          "max_value": {
+            "title": "Max Value",
+            "type": "number"
+          },
+          "measurement": {
+            "title": "Measurement",
+            "type": "string"
+          },
+          "muscle_name": {
+            "title": "Muscle Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "exercise_name",
+          "muscle_name",
+          "max_value",
+          "measurement",
+          "date"
+        ],
+        "title": "MaxLift",
+        "type": "object"
+      },
+      "Muscle": {
+        "description": "Schema for returning muscle group details.",
+        "properties": {
+          "id": {
+            "description": "Unique identifier of the muscle group",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the muscle group (e.g., 'pecho', 'hombro')",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "Muscle",
+        "type": "object"
+      },
+      "MuscleBalancePoint": {
+        "description": "Volume (kg) for a muscle group in a given ISO week.",
+        "properties": {
+          "muscle": {
+            "title": "Muscle",
+            "type": "string"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "number"
+          },
+          "week": {
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "muscle",
+          "volume"
+        ],
+        "title": "MuscleBalancePoint",
+        "type": "object"
+      },
+      "MuscleCreate": {
+        "description": "Schema for creating a new muscle group.",
+        "properties": {
+          "name": {
+            "description": "Name of the muscle group (e.g., 'pecho', 'hombro')",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "MuscleCreate",
+        "type": "object"
+      },
+      "MuscleUpdate": {
+        "description": "Schema for renaming a muscle group.",
+        "properties": {
+          "name": {
+            "description": "New name for the muscle group",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "MuscleUpdate",
+        "type": "object"
+      },
+      "ServerSyncStage": {
+        "enum": [
+          "google_calendar",
+          "health_auth",
+          "health_api",
+          "processing",
+          "database_persistence"
+        ],
+        "title": "ServerSyncStage",
+        "type": "string"
+      },
+      "SessionDuration": {
+        "description": "Duration (minutes) of a single workout session.",
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "duration_min": {
+            "title": "Duration Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "duration_min"
+        ],
+        "title": "SessionDuration",
+        "type": "object"
+      },
+      "SleepLog": {
+        "description": "Schema for returning a health provider sleep session.",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "efficiency": {
+            "default": 0,
+            "title": "Efficiency",
+            "type": "integer"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "health_log_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Log Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_main_sleep": {
+            "default": true,
+            "title": "Is Main Sleep",
+            "type": "boolean"
+          },
+          "log_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Type"
+          },
+          "minutes_asleep": {
+            "default": 0,
+            "title": "Minutes Asleep",
+            "type": "integer"
+          },
+          "minutes_awake": {
+            "default": 0,
+            "title": "Minutes Awake",
+            "type": "integer"
+          },
+          "minutes_deep": {
+            "default": 0,
+            "title": "Minutes Deep",
+            "type": "integer"
+          },
+          "minutes_light": {
+            "default": 0,
+            "title": "Minutes Light",
+            "type": "integer"
+          },
+          "minutes_rem": {
+            "default": 0,
+            "title": "Minutes Rem",
+            "type": "integer"
+          },
+          "minutes_to_fall_asleep": {
+            "default": 0,
+            "title": "Minutes To Fall Asleep",
+            "type": "integer"
+          },
+          "minutes_wake": {
+            "default": 0,
+            "title": "Minutes Wake",
+            "type": "integer"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "time_in_bed": {
+            "default": 0,
+            "title": "Time In Bed",
+            "type": "integer"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "date"
+        ],
+        "title": "SleepLog",
+        "type": "object"
+      },
+      "SyncCardioRequest": {
+        "description": "List of workout IDs to push to Google Calendar as cardio events.",
+        "properties": {
+          "workout_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Workout Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "workout_ids"
+        ],
+        "title": "SyncCardioRequest",
+        "type": "object"
+      },
+      "SyncErrorDetail": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ServerSyncStage"
+          }
+        },
+        "required": [
+          "stage",
+          "code",
+          "message",
+          "correlation_id",
+          "retryable"
+        ],
+        "title": "SyncErrorDetail",
+        "type": "object"
+      },
+      "SyncErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/SyncErrorDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "SyncErrorResponse",
+        "type": "object"
+      },
+      "SyncIssue": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ServerSyncStage"
+          }
+        },
+        "required": [
+          "stage",
+          "code",
+          "retryable"
+        ],
+        "title": "SyncIssue",
+        "type": "object"
+      },
+      "SyncOutcome": {
+        "enum": [
+          "success",
+          "partial",
+          "no_data",
+          "skipped"
+        ],
+        "title": "SyncOutcome",
+        "type": "string"
+      },
+      "Token": {
+        "description": "Schema for JWT token response.",
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "token_type": {
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Authenticated user details"
+          }
+        },
+        "required": [
+          "access_token"
+        ],
+        "title": "Token",
+        "type": "object"
+      },
+      "User": {
+        "description": "Schema for returning user details.",
+        "properties": {
+          "email": {
+            "description": "User's email address",
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "has_calendar": {
+            "default": false,
+            "description": "Indicates if user has connected a Google Calendar",
+            "title": "Has Calendar",
+            "type": "boolean"
+          },
+          "health_connected": {
+            "default": false,
+            "description": "Indicates if user has connected Google Health",
+            "title": "Health Connected",
+            "type": "boolean"
+          },
+          "health_reconnect_required": {
+            "default": false,
+            "description": "True for legacy Fitbit users who must reconnect through Google Health",
+            "title": "Health Reconnect Required",
+            "type": "boolean"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User's height in centimetres",
+            "title": "Height Cm"
+          },
+          "id": {
+            "description": "Unique identifier of the user",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_root": {
+            "default": 0,
+            "description": "User's root status (0: regular, 1: root)",
+            "title": "Is Root",
+            "type": "integer"
+          },
+          "name": {
+            "description": "User's full name",
+            "title": "Name",
+            "type": "string"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL to the user's profile picture",
+            "title": "Picture Url"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "id"
+        ],
+        "title": "User",
+        "type": "object"
+      },
+      "UserUpdate": {
+        "description": "Schema for updating optional user profile fields.",
+        "properties": {
+          "height_cm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 50.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "User's height in centimetres",
+            "title": "Height Cm"
+          }
+        },
+        "title": "UserUpdate",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VolumeTrendPoint": {
+        "description": "Total exercise volume (kg) per session date.",
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "volume"
+        ],
+        "title": "VolumeTrendPoint",
+        "type": "object"
+      },
+      "WeightLogCreate": {
+        "properties": {
+          "body_fat_pct": {
+            "anyOf": [
+              {
+                "maximum": 70.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Body fat percentage",
+            "title": "Body Fat Pct"
+          },
+          "date": {
+            "description": "Date of the entry (YYYY-MM-DD)",
+            "title": "Date",
+            "type": "string"
+          },
+          "weight_kg": {
+            "description": "Body weight in kilograms",
+            "exclusiveMinimum": 0.0,
+            "maximum": 500.0,
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "weight_kg"
+        ],
+        "title": "WeightLogCreate",
+        "type": "object"
+      },
+      "WeightLogResponse": {
+        "properties": {
+          "body_fat_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Fat Pct"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "weight_kg": {
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "weight_kg",
+          "body_fat_pct",
+          "created_at"
+        ],
+        "title": "WeightLogResponse",
+        "type": "object"
+      },
+      "WeightProgressPoint": {
+        "description": "Schema for a single data point in weight progress analytics.",
+        "properties": {
+          "date": {
+            "description": "Date of the weight recording",
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "value": {
+            "description": "Maximum weight value recorded for that day/period",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "value"
+        ],
+        "title": "WeightProgressPoint",
+        "type": "object"
+      },
+      "Workout": {
+        "description": "Schema for returning workout details.",
+        "properties": {
+          "end_time": {
+            "description": "End time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "exercise_sets": {
+            "default": [],
+            "description": "List of exercise sets in the workout",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSet"
+            },
+            "title": "Exercise Sets",
+            "type": "array"
+          },
+          "google_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Google Calendar event ID if synced",
+            "title": "Google Event Id"
+          },
+          "health_data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Health provider activity data associated with the workout"
+          },
+          "id": {
+            "description": "Unique identifier of the workout",
+            "title": "Id",
+            "type": "string"
+          },
+          "start_time": {
+            "description": "Start time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "description": "Title or name of the workout",
+            "title": "Title",
+            "type": "string"
+          },
+          "user_id": {
+            "description": "ID of the user who owns this workout",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time",
+          "title",
+          "id",
+          "user_id"
+        ],
+        "title": "Workout",
+        "type": "object"
+      },
+      "WorkoutCreate": {
+        "description": "Schema for creating a new workout.",
+        "properties": {
+          "end_time": {
+            "description": "End time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "exercise_sets": {
+            "default": [],
+            "description": "List of exercise sets included in the workout",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSetCreate"
+            },
+            "title": "Exercise Sets",
+            "type": "array"
+          },
+          "start_time": {
+            "description": "Start time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "description": "Title or name of the workout",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time",
+          "title"
+        ],
+        "title": "WorkoutCreate",
+        "type": "object"
+      },
+      "WorkoutFrequencyPoint": {
+        "description": "Workout count per ISO week.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "week": {
+            "title": "Week",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "count"
+        ],
+        "title": "WorkoutFrequencyPoint",
+        "type": "object"
+      },
+      "WorkoutUpdate": {
+        "description": "Schema for updating an existing workout.",
+        "properties": {
+          "end_time": {
+            "description": "End time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "exercise_sets": {
+            "default": [],
+            "description": "Updated list of exercise sets for the workout",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSetCreate"
+            },
+            "title": "Exercise Sets",
+            "type": "array"
+          },
+          "start_time": {
+            "description": "Start time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "description": "Title or name of the workout",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time",
+          "title"
+        ],
+        "title": "WorkoutUpdate",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "GymHub Backend v2",
+    "version": "0.1.0",
+    "x-gymhub-backend-commit": "f99363ea0feab1c3c36f094d50df96c48bbefeb8"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/analytics/exercise-history/{exercise_id}": {
+      "get": {
+        "description": "Historical sets for a specific exercise.",
+        "operationId": "get_exercise_history_analytics_exercise_history__exercise_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Exercise History Analytics Exercise History  Exercise Id  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercise History",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/frequency": {
+      "get": {
+        "description": "Frequency of exercises performed within a date range, optionally by muscle.",
+        "operationId": "get_exercise_frequency_analytics_frequency_get",
+        "parameters": [
+          {
+            "description": "Optional ID of the muscle to filter frequency by",
+            "in": "query",
+            "name": "muscle_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional ID of the muscle to filter frequency by",
+              "title": "Muscle Id"
+            }
+          },
+          {
+            "description": "Number of past days to consider",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 730,
+              "description": "Number of past days to consider",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExerciseFrequency"
+                  },
+                  "title": "Response Get Exercise Frequency Analytics Frequency Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercise Frequency",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/max-lifts": {
+      "get": {
+        "description": "Maximum lift recorded for each exercise by the current user.\n\nReturns the max from the last 60 days; if no records exist in that window,\nfalls back to the all-time max.",
+        "operationId": "get_max_lifts_analytics_max_lifts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaxLift"
+                  },
+                  "title": "Response Get Max Lifts Analytics Max Lifts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Max Lifts",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/muscle-balance": {
+      "get": {
+        "description": "Volume (kg) per muscle group per ISO week \u2014 for stacked bar chart.",
+        "operationId": "get_muscle_balance_analytics_muscle_balance_get",
+        "parameters": [
+          {
+            "description": "Number of past days to include",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "Number of past days to include",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MuscleBalancePoint"
+                  },
+                  "title": "Response Get Muscle Balance Analytics Muscle Balance Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Muscle Balance",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/session-durations": {
+      "get": {
+        "description": "Duration (minutes) per workout session \u2014 for histogram.",
+        "operationId": "get_session_durations_analytics_session_durations_get",
+        "parameters": [
+          {
+            "description": "Number of past days to include",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "Number of past days to include",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionDuration"
+                  },
+                  "title": "Response Get Session Durations Analytics Session Durations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Session Durations",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/summary": {
+      "get": {
+        "description": "KPI summary with current and previous period values for trend comparison.",
+        "operationId": "get_analytics_summary_analytics_summary_get",
+        "parameters": [
+          {
+            "description": "Number of past days for the current period",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Number of past days for the current period",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Analytics Summary",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/volume-trend": {
+      "get": {
+        "description": "Total exercise volume (kg) per session, sorted chronologically.",
+        "operationId": "get_volume_trend_analytics_volume_trend_get",
+        "parameters": [
+          {
+            "description": "Number of past days to include",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "Number of past days to include",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VolumeTrendPoint"
+                  },
+                  "title": "Response Get Volume Trend Analytics Volume Trend Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Volume Trend",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/weight-progress": {
+      "get": {
+        "description": "Time series of maximum weight lifted per day for a specific exercise.",
+        "operationId": "get_weight_progress_analytics_weight_progress_get",
+        "parameters": [
+          {
+            "description": "ID of the exercise to track progress for",
+            "in": "query",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "description": "ID of the exercise to track progress for",
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of past days to include",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Number of past days to include",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WeightProgressPoint"
+                  },
+                  "title": "Response Get Weight Progress Analytics Weight Progress Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Weight Progress",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/analytics/workout-frequency": {
+      "get": {
+        "description": "Workout count per ISO week, with zero-filled gaps.",
+        "operationId": "get_workout_frequency_analytics_workout_frequency_get",
+        "parameters": [
+          {
+            "description": "Number of past days to include",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "description": "Number of past days to include",
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkoutFrequencyPoint"
+                  },
+                  "title": "Response Get Workout Frequency Analytics Workout Frequency Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Workout Frequency",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/assistant/history": {
+      "delete": {
+        "description": "Delete the user's entire chat history (rate-limit usage is preserved).",
+        "operationId": "clear_history_assistant_history_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clear History",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "get": {
+        "description": "Return the last CHAT_HISTORY_LIMIT messages for the user, oldest first.",
+        "operationId": "get_history_assistant_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatMessageItem"
+                  },
+                  "title": "Response Get History Assistant History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get History",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "description": "Persist a chat message. A 'user' message also counts towards the rate limit.",
+        "operationId": "save_message_assistant_history_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatMessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Save Message Assistant History Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Message",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/memory": {
+      "get": {
+        "description": "Return all stored memory facts for the user, oldest first.",
+        "operationId": "get_memories_assistant_memory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatMemoryItem"
+                  },
+                  "title": "Response Get Memories Assistant Memory Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Memories",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "description": "Upsert a memory fact by key for the user.",
+        "operationId": "save_memory_assistant_memory_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatMemoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatMemoryItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Memory",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/memory/{memory_id}": {
+      "delete": {
+        "description": "Delete one of the user's memory facts.",
+        "operationId": "delete_memory_assistant_memory__memory_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memory_id",
+            "required": true,
+            "schema": {
+              "title": "Memory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Memory",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/usage": {
+      "get": {
+        "description": "Return the user's message usage in the current rate-limit window.\n\nThe window is a fixed window anchored at its first message: it allows\nCHAT_RATE_LIMIT_COUNT messages and resets exactly CHAT_RATE_LIMIT_MINUTES\nafter that first message. Root users are exempt (no limit).",
+        "operationId": "get_usage_assistant_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatUsageInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Usage",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/auth/google": {
+      "post": {
+        "description": "Exchange a Google authorization code for JWT tokens. Sets an HttpOnly refresh-token cookie.",
+        "operationId": "google_auth_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Auth",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/health": {
+      "delete": {
+        "description": "Revoke and forget the Google Health tokens. Synced data is kept.",
+        "operationId": "health_disconnect_auth_health_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health Disconnect",
+        "tags": [
+          "auth"
+        ]
+      },
+      "get": {
+        "description": "Return the Google authorization URL (also used to grant newly required scopes).",
+        "operationId": "health_auth_init_auth_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health Auth Init",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/health/callback": {
+      "get": {
+        "description": "Exchange the authorization code, store the tokens and send the user back to the app.",
+        "operationId": "health_callback_auth_health_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Health Callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/health/status": {
+      "get": {
+        "description": "Connection state used by the frontend to show connect / reconnect / scope prompts.",
+        "operationId": "health_status_auth_health_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health Status",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "Clear the refresh-token cookie to end the session.",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "description": "Return the current authenticated user's profile.",
+        "operationId": "read_users_me_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Users Me",
+        "tags": [
+          "auth"
+        ]
+      },
+      "put": {
+        "description": "Update optional user profile fields (height).",
+        "operationId": "update_profile_auth_me_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Profile",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "description": "Issue a new short-lived access token using the HttpOnly refresh-token cookie.",
+        "operationId": "refresh_access_token_auth_refresh_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "refresh_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Refresh Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Access Token",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/exercise-requests": {
+      "get": {
+        "operationId": "get_all_requests_exercise_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExerciseRequestResponse"
+                  },
+                  "title": "Response Get All Requests Exercise Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get All Requests",
+        "tags": [
+          "exercise-requests"
+        ]
+      },
+      "post": {
+        "operationId": "create_request_exercise_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseRequestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Request",
+        "tags": [
+          "exercise-requests"
+        ]
+      }
+    },
+    "/exercise-requests/my": {
+      "get": {
+        "operationId": "get_my_requests_exercise_requests_my_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExerciseRequestResponse"
+                  },
+                  "title": "Response Get My Requests Exercise Requests My Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Requests",
+        "tags": [
+          "exercise-requests"
+        ]
+      }
+    },
+    "/exercise-requests/{request_id}": {
+      "delete": {
+        "operationId": "delete_exercise_request_exercise_requests__request_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Exercise Request",
+        "tags": [
+          "exercise-requests"
+        ]
+      },
+      "put": {
+        "operationId": "update_exercise_request_exercise_requests__request_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseRequestUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Exercise Request",
+        "tags": [
+          "exercise-requests"
+        ]
+      }
+    },
+    "/exercise-requests/{request_id}/admin-edit": {
+      "put": {
+        "operationId": "admin_edit_request_exercise_requests__request_id__admin_edit_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseRequestUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Admin Edit Request",
+        "tags": [
+          "exercise-requests"
+        ]
+      }
+    },
+    "/exercise-requests/{request_id}/approve": {
+      "put": {
+        "operationId": "approve_request_exercise_requests__request_id__approve_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Request",
+        "tags": [
+          "exercise-requests"
+        ]
+      }
+    },
+    "/exercise-requests/{request_id}/reject": {
+      "put": {
+        "operationId": "reject_request_exercise_requests__request_id__reject_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseRequestReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reject Request",
+        "tags": [
+          "exercise-requests"
+        ]
+      }
+    },
+    "/exercises": {
+      "get": {
+        "description": "Retrieves a list of exercises, optionally filtered by muscle ID.\nAccessible only by authenticated users.",
+        "operationId": "get_exercises_exercises_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "muscle_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Muscle Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Exercise"
+                  },
+                  "title": "Response Get Exercises Exercises Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercises",
+        "tags": [
+          "exercises"
+        ]
+      },
+      "post": {
+        "description": "Creates a new exercise.\nThis endpoint is restricted to root users.",
+        "operationId": "create_exercise_exercises_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exercise"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/cleanup-unused": {
+      "post": {
+        "description": "Deletes all exercises that have no associated exercise sets (usage_count = 0).",
+        "operationId": "cleanup_unused_exercises_exercises_cleanup_unused_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cleanup Unused Exercises",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/reset-all": {
+      "post": {
+        "description": "Root-only: wipes the catalog (and every set that uses it) plus the root user's own\nworkouts; other users keep their workouts but lose their sets. Resets the sync token.",
+        "operationId": "reset_all_data_exercises_reset_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reset All Data Exercises Reset All Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset All Data",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/standardize": {
+      "post": {
+        "description": "Merge multiple exercises into one standard name.\nExpects data: {\n    \"standard_name\": \"Press de Banca\",\n    \"exercise_ids_to_merge\": [\"uuid-1\", \"uuid-2\"],\n    \"muscle_id\": \"uuid-muscle\"\n}",
+        "operationId": "standardize_exercises_exercises_standardize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Data",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Standardize Exercises",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/unique": {
+      "get": {
+        "description": "Get all unique exercises with their set usage count, grouped by muscle.",
+        "operationId": "get_unique_exercises_exercises_unique_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Unique Exercises Exercises Unique Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Unique Exercises",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/{exercise_id}": {
+      "delete": {
+        "description": "Root-only: deletes an exercise; 409 if any user has sets for it.",
+        "operationId": "delete_exercise_exercises__exercise_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Exercise",
+        "tags": [
+          "exercises"
+        ]
+      },
+      "put": {
+        "description": "Root-only: renames an exercise or moves it to a different muscle group.",
+        "operationId": "update_exercise_exercises__exercise_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exercise"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/{exercise_id}/media": {
+      "get": {
+        "description": "Return media URLs for an exercise.\n\nThe APIs are called (and the new result returned) only when the exercise was never\nfetched or the last fetch is at least MEDIA_RETRY_WINDOW old; otherwise the stored\nvalues are returned as they are, even if some are empty (quota protection).",
+        "operationId": "get_exercise_media_exercises__exercise_id__media_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseMedia"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercise Media",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/feedback/": {
+      "get": {
+        "description": "List all feedback entries, newest first. Root only.",
+        "operationId": "list_feedback_feedback__get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackResponse"
+                  },
+                  "title": "Response List Feedback Feedback  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Feedback",
+        "tags": [
+          "feedback"
+        ]
+      },
+      "post": {
+        "description": "Submit feedback from a non-root user.",
+        "operationId": "submit_feedback_feedback__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Submit Feedback",
+        "tags": [
+          "feedback"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
+      }
+    },
+    "/health/daily": {
+      "get": {
+        "description": "Return daily health summaries for the last N days, most-recent first.",
+        "operationId": "get_daily_health_health_daily_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DailyHealth"
+                  },
+                  "title": "Response Get Daily Health Health Daily Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Daily Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/sleep": {
+      "get": {
+        "description": "Return sleep logs for the last N days, most-recent first (main sleep only).",
+        "operationId": "get_sleep_logs_health_sleep_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SleepLog"
+                  },
+                  "title": "Response Get Sleep Logs Health Sleep Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Sleep Logs",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/sync": {
+      "post": {
+        "description": "Smart incremental sync of health provider sleep and daily activity.\n\nFirst call (or ``full=True``): fetches up to 365 days of history using batch\nAPIs (~10 API calls). Subsequent calls: re-fetch a rolling overlap window so\nlate-arriving wearable data corrects previously stored days.",
+        "operationId": "sync_health_data_health_sync_post",
+        "parameters": [
+          {
+            "description": "Force a full 365-day re-sync instead of incremental",
+            "in": "query",
+            "name": "full",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Force a full 365-day re-sync instead of incremental",
+              "title": "Full",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Health Data Health Sync Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Health Data",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/sync-status": {
+      "get": {
+        "description": "Return the last synced date for sleep and daily data.",
+        "operationId": "get_sync_status_health_sync_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Sync Status Health Sync Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Sync Status",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/muscles": {
+      "get": {
+        "description": "Retrieves a list of all available muscle groups (pure read).",
+        "operationId": "get_muscles_muscles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Muscle"
+                  },
+                  "title": "Response Get Muscles Muscles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Muscles",
+        "tags": [
+          "exercises"
+        ]
+      },
+      "post": {
+        "description": "Root-only: creates a new muscle group.",
+        "operationId": "create_muscle_muscles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuscleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Muscle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Muscle",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/muscles/{muscle_id}": {
+      "delete": {
+        "description": "Root-only: deletes a muscle group and its exercises; 409 if any of them has sets.",
+        "operationId": "delete_muscle_muscles__muscle_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "muscle_id",
+            "required": true,
+            "schema": {
+              "title": "Muscle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Muscle",
+        "tags": [
+          "exercises"
+        ]
+      },
+      "put": {
+        "description": "Root-only: renames a muscle group.",
+        "operationId": "update_muscle_muscles__muscle_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "muscle_id",
+            "required": true,
+            "schema": {
+              "title": "Muscle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuscleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Muscle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Muscle",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/weight/": {
+      "get": {
+        "description": "List weight log entries. Filter by ?days=N or exact ?date=YYYY-MM-DD.",
+        "operationId": "get_weight_logs_weight__get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": 90,
+              "title": "Days"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WeightLogResponse"
+                  },
+                  "title": "Response Get Weight Logs Weight  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Weight Logs",
+        "tags": [
+          "weight"
+        ]
+      },
+      "post": {
+        "description": "Create or update the weight log entry for a given date (upserts by date).",
+        "operationId": "log_weight_weight__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeightLogCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeightLogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Log Weight",
+        "tags": [
+          "weight"
+        ]
+      }
+    },
+    "/weight/{entry_id}": {
+      "delete": {
+        "description": "Delete a weight log entry owned by the current user.",
+        "operationId": "delete_weight_log_weight__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Weight Log",
+        "tags": [
+          "weight"
+        ]
+      }
+    },
+    "/workouts": {
+      "get": {
+        "description": "List workouts for the current user, optionally filtered by date range.",
+        "operationId": "list_workouts_workouts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Workout"
+                  },
+                  "title": "Response List Workouts Workouts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Workouts",
+        "tags": [
+          "workouts"
+        ]
+      },
+      "post": {
+        "description": "Create a new workout and sync it to Google Calendar if connected.",
+        "operationId": "create_workout_workouts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Workout",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/calendars": {
+      "get": {
+        "description": "List the Google Calendars available to the current user.",
+        "operationId": "list_calendars_workouts_calendars_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Calendars Workouts Calendars Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Calendars",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/cardio-pending": {
+      "get": {
+        "description": "List health-provider cardio workouts not yet pushed to Google Calendar.",
+        "operationId": "list_cardio_pending_workouts_cardio_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Cardio Pending Workouts Cardio Pending Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Cardio Pending",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/create-calendar": {
+      "post": {
+        "description": "Create a new Google Calendar with the given name and return its id.",
+        "operationId": "create_calendar_workouts_create_calendar_post",
+        "parameters": [
+          {
+            "description": "Name for the new Google Calendar",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "Name for the new Google Calendar",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Calendar Workouts Create Calendar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Calendar",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/health-pending": {
+      "get": {
+        "description": "Preview health provider activities (last N days) not yet imported as GymHub workouts.\n\nRead-only counterpart to sync-health-create-missing: lets the UI/assistant\nshow which cardio activities are pending upload before creating anything.",
+        "operationId": "list_health_pending_workouts_health_pending_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {},
+                  "title": "Response List Health Pending Workouts Health Pending Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Health Pending",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/workouts/reformat-all": {
+      "post": {
+        "description": "Root-only: run DB muscle migration then reformat every workout event in Google Calendar.",
+        "operationId": "reformat_all_events_workouts_reformat_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reformat All Events Workouts Reformat All Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reformat All Events",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/reformat-last/{n}": {
+      "post": {
+        "description": "Reformat the last N workout Google Calendar events using the current description format.",
+        "operationId": "reformat_last_n_events_workouts_reformat_last__n__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reformat Last N Events Workouts Reformat Last  N  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reformat Last N Events",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/set-calendar": {
+      "post": {
+        "description": "Set the primary Google Calendar for syncing workouts.",
+        "operationId": "set_calendar_workouts_set_calendar_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "calendar_id",
+            "required": true,
+            "schema": {
+              "title": "Calendar Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Calendar Workouts Set Calendar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Calendar",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/sync-all": {
+      "get": {
+        "description": "Synchronize all relevant workouts from Google Calendar for the current user.",
+        "operationId": "sync_all_from_calendar_workouts_sync_all_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Correlation-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Correlation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync All From Calendar Workouts Sync All Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync All From Calendar",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/sync-cardio-to-calendar": {
+      "post": {
+        "description": "Push selected health-provider cardio workouts to Google Calendar.",
+        "operationId": "sync_cardio_to_calendar_workouts_sync_cardio_to_calendar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncCardioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Cardio To Calendar Workouts Sync Cardio To Calendar Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Cardio To Calendar",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/sync-gps-flags": {
+      "post": {
+        "description": "Retroactively probe GPS for health data records that have a log_id but has_gps=False.",
+        "operationId": "sync_gps_flags_workouts_sync_gps_flags_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Gps Flags Workouts Sync Gps Flags Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Gps Flags",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/workouts/sync-health-bulk": {
+      "post": {
+        "description": "Sync health provider data for past workouts with safe stage-aware diagnostics.",
+        "operationId": "sync_health_bulk_workouts_sync_health_bulk_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Days"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Correlation-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Correlation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthBulkSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "424": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Failed Dependency"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Health Bulk",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/workouts/sync-health-create-missing": {
+      "post": {
+        "description": "Fetch recent health provider activities and create workouts for any without a DB match.",
+        "operationId": "sync_health_create_missing_workouts_sync_health_create_missing_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Days"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Correlation-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Correlation-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthCreateMissingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "424": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Failed Dependency"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncErrorResponse"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Health Create Missing",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/workouts/test-parse": {
+      "get": {
+        "description": "Fetch raw calendar events and return their parsed results for debugging.",
+        "operationId": "test_parse_calendar_events_workouts_test_parse_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Test Parse Calendar Events Workouts Test Parse Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Test Parse Calendar Events",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/{workout_id}": {
+      "delete": {
+        "description": "Delete a workout and its corresponding Google Calendar event.",
+        "operationId": "delete_workout_workouts__workout_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Workout Workouts  Workout Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Workout",
+        "tags": [
+          "workouts"
+        ]
+      },
+      "get": {
+        "description": "Get a single workout by ID (must belong to current user).",
+        "operationId": "get_workout_workouts__workout_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Workout",
+        "tags": [
+          "workouts"
+        ]
+      },
+      "put": {
+        "description": "Update an existing workout, auto-sync health data, and update the Calendar event.",
+        "operationId": "update_workout_workouts__workout_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Workout",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
+    "/workouts/{workout_id}/route": {
+      "get": {
+        "description": "Return GPS trackpoints {lat, lon, ele} for a workout. Requires health provider location scope.",
+        "operationId": "get_workout_route_workouts__workout_id__route_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {},
+                  "title": "Response Get Workout Route Workouts  Workout Id  Route Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Workout Route",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/workouts/{workout_id}/sync-health": {
+      "post": {
+        "description": "Manually sync health provider activity data to a specific workout.",
+        "operationId": "sync_health_to_workout_workouts__workout_id__sync_health_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sync Health To Workout",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  }
+}
