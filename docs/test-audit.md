@@ -2,6 +2,32 @@
 
 Date: 2026-12-23. The report below is the read-only audit as it was written; it is not edited.
 
+## Findings closed by the phase 2 PR (`test/backend-contract`)
+
+- [x] **Section 5, steps 1-3 and 4 (partly)** The backend OpenAPI snapshot (`gymhub-mcp/tests/contract/openapi.json`, backend `f99363e`) is the only source of routes and shapes. `FakeBackend` has no hand-written table: it validates the route, query params and body of every request and every fixture it returns (unknown or mistyped fields fail, a trailing-slash mismatch is a 307, an unset path answers the route's empty response instead of `[]`). `ContractViolation` is a `BaseException`, so the tools' `except Exception` cannot turn it into an error envelope. A static test checks every literal path, query key and body key in the tools against the snapshot. How to refresh it: `docs/architecture.md`, "Backend contract tests".
+- [x] **F3** `volume_kg` in muscle-balance fixtures: found by the contract, fixed with the tool's dead `volume_kg` fallback (own commit).
+- [x] **Sends a param the backend ignores** `get_exercise_prs` sent `days=3650` to `/analytics/max-lifts`, which has no such param (found by the contract; own commit). The docstring now says what the backend returns (last 60 days, all-time as fallback).
+- [x] **F4, F5-F9 (contract part)** fixtures state only what a test cares about and are completed from the schema, so they can no longer invent a field (`fitbit_data`, `exercise`, `sessions`). `cardio-pending` and `sync-cardio-to-calendar` have no response model in the backend: hand-written in `UNTYPED_RESPONSES` until the backend adds one.
+- [x] **H1** `sync_pending_cardio`: empty list (no POST), two ids in one POST and counters mapped, empty id skipped, partial failures, errors on both calls.
+- [x] **H2** `server.py`: 36 tools (28 read + 8 write, `get_memories` counted as read), each wrapper forwards to the function of the same name with exactly its parameters as dict keys (compared with the keys the tool reads, read from its source), `USER_ID`/`TOKEN` come from the environment, and every wrapper runs end to end against the contract-checked fake.
+- [x] **H3** `_generate`: text answer, tool round-trip (result fed back), history order, MCP env without secrets, iteration cap and no-tools fallback (and its failure), Gemini error at the first chunk and mid-stream, exception group unwrapping, `CancelledError`, client disconnect before and during the stream, `function_call.args is None` (fixed, own commit).
+
+### Real bugs found and left open (strict xfail, not small and obvious)
+
+1. `generate_workout_plan(duration_weeks)`: the wrapper offers it to the model, the tool never reads it (`tests/test_server.py`).
+2. `suggest_recovery_protocol(reason)`: same, the reason is ignored (`tests/test_server.py`).
+3. `_generate`: a model turn with no text and no function call is saved as an empty assistant message; the user gets neither an answer nor an error (`ai-server/tests/test_chat_generate.py`).
+4. `_generate`: a tool call that raises aborts the whole answer; the error should go back to the model as a function response (same file).
+
+### Still open
+
+- The write tools' "ask the user to confirm" rule: only `request_exercise` says it in its docstring; the rest relies on the system prompt (M2, last bullet).
+- A request body built in a variable (`payload`) is validated at run time by the fake, not statically.
+- The snapshot is refreshed by hand: no cross-repo CI check that it is stale (not required in this phase).
+- Still phase 3: M1, M2 rest, M3 `days`, M4, M5, M6 rest, L1-L5, F10-F11 (ai-server fixtures), response ordering.
+
+---
+
 ## Findings closed by the phase 1 PR (`fix/audit-phase1-regressions`)
 
 - [x] **C1** `log_weight` posted to `/weight` (307, never followed). Path fixed to `/weight/` (also the `GET`s); `FakeBackend` now knows the backend routes (unknown route raises, missing trailing slash answers 307 for POST/PUT/DELETE); a static test checks every tool path against the route table.
@@ -12,7 +38,7 @@ Date: 2026-12-23. The report below is the read-only audit as it was written; it 
 - [x] **M6 (partial)** a memory without `key` or `value` no longer aborts the stream.
 - [x] **Section 2, filters** `get_exercise_prs` / `get_exercise_frequency` match only `exercise_name` / `muscle_name`; their fixtures use the backend shapes (F1, F2 partly).
 
-Not closed (phase 2 or later): F1-F11 beyond the above, H1, H2, H3 (including `function_call.args is None`), M1, M2 rest, M3 `days`, M4, M5, M6 rest, L1-L5, and the OpenAPI contract tests of section 5.
+Not closed after phase 1 (phase 2 closed the OpenAPI contract tests, H1, H2 and H3; see above): F1-F11 beyond the above, M1, M2 rest, M3 `days`, M4, M5, M6 rest, L1-L5.
 
 ---
 
