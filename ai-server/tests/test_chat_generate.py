@@ -304,7 +304,18 @@ async def test_an_empty_model_turn_is_not_saved_and_the_user_gets_an_error(stack
         {"type": "done"}]
 
 
+async def test_a_failing_tool_call_goes_back_to_the_model(stack, monkeypatch):
+    async def boom(self, name, args):
+        raise RuntimeError("MCP transport closed")
 
+    monkeypatch.setattr(FakeSession, "call_tool", boom)
+    stack.install(FakeGemini([Turn(chunk(call("get_workouts"))), Turn(chunk(text("No pude leer tus datos")))]))
+    events = await stack.run()
+    assert assistant_messages(stack.backend) == ["No pude leer tus datos"]
+    assert kinds(events) == ["thinking", "thinking", "text", "done"]
+    sent = stack.gemini.contents[1][-1].parts[0].function_response
+    assert sent.name == "get_workouts"
+    assert json.loads(sent.response["result"]) == {"error": "La herramienta get_workouts falló: MCP transport closed"}
 
 
 # ---------------------------------------------------------------------------
@@ -339,6 +350,26 @@ async def test_a_turn_with_only_whitespace_is_empty_too(stack):
     assert assistant_messages(stack.backend) == []
 
 
+async def test_a_failing_tool_is_logged_and_the_loop_cap_still_applies(stack, monkeypatch, caplog):
+    async def boom(self, name, args):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(FakeSession, "call_tool", boom)
+    monkeypatch.setattr(chat, "MAX_TOOL_ITERATIONS", 2)
+    gemini = stack.install(FakeGemini([Turn(chunk(call("get_workouts")))] * 2, fallback="Resumen"))
+    events = await stack.run()
+    assert len(gemini.requests) == 2 and gemini.fallback_calls == 1
+    assert events[-1] == {"type": "done"} and "error" not in kinds(events)
+    assert "get_workouts" in caplog.text and "down" in caplog.text
 
 
+async def test_cancellation_inside_a_tool_call_is_not_swallowed(stack, monkeypatch):
+    import asyncio
 
+    async def cancelled(self, name, args):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(FakeSession, "call_tool", cancelled)
+    stack.install(FakeGemini([Turn(chunk(call("get_workouts")))]))
+    with pytest.raises(asyncio.CancelledError):
+        await stack.run()

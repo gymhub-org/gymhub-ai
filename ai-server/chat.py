@@ -375,8 +375,18 @@ async def _generate(
                             # it is logged only at DEBUG (set LOG_LEVEL=DEBUG to see
                             # the full payload); INFO keeps just the tool + args.
                             logger.info("🔧 tool call → %s args=%s", fn_name, fn_args)
-                            tool_result = await session.call_tool(fn_name, fn_args)
-                            result_text = tool_result.content[0].text if tool_result.content else "{}"
+                            try:
+                                tool_result = await session.call_tool(fn_name, fn_args)
+                                result_text = tool_result.content[0].text if tool_result.content else "{}"
+                            except Exception as exc:
+                                # Hand the failure to the model so it can tell the user; the
+                                # loop (and its iteration cap) goes on. Cancellation is a
+                                # BaseException and still propagates.
+                                logger.exception("Tool %s failed for user %s", fn_name, user.id)
+                                result_text = json.dumps(
+                                    {"error": f"La herramienta {fn_name} falló: {_unwrap_exc(exc)}"},
+                                    ensure_ascii=False,
+                                )
                             logger.debug("🔧 tool result ← %s: %s", fn_name, result_text)
                             fn_responses.append(
                                 genai_types.Part(
