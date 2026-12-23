@@ -164,7 +164,8 @@ def test_daily_health_empty(fake):
 
 def test_sleep_logs_adaptation(fake):
     fake.set("/health/sleep", [
-        {"date": _recent(1), "duration_ms": 7_200_000, "efficiency": 90, "minutes_deep": 60,
+        {"id": "s-1", "user_id": "u", "health_log_id": "log-1",
+         "date": _recent(1), "duration_ms": 7_200_000, "efficiency": 90, "minutes_deep": 60,
          "minutes_rem": 50, "minutes_light": 100, "minutes_wake": 10},
     ])
     out = read_tools.get_sleep_logs({"days": 14}, "u", None)

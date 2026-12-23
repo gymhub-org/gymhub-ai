@@ -2,12 +2,12 @@
 
 import write_tools
 
-# POST /workouts/{id}/sync-health returns the FitbitData schema itself (flat),
-# not a workout wrapping it in "fitbit_data".
+# POST /workouts/{id}/sync-health returns the HealthData schema itself (flat),
+# not a workout wrapping it in "health_data".
 SYNC_HEALTH_RESPONSE = {
     "id": "fd-1",
     "workout_id": "w-1",
-    "fitbit_log_id": "log-9",
+    "health_log_id": "log-9",
     "calories": 420,
     "heart_rate_avg": 131,
     "duration_ms": 3_600_000,

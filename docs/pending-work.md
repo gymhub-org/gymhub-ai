@@ -18,8 +18,8 @@ Status after release v1.1.0 (2026-12-20): the MCP server exposes 36 tools
 - [x] Confirm no tool still calls the deprecated `*-fitbit-*` backend routes
       before the backend removes them. No call found; Fitbit naming removed
       (`sync_fitbit_to_workout` is now `sync_health_to_workout`, tool output key
-      `fitbit` is now `health`). Only the backend response field `fitbit_data`
-      is still read, until the backend renames it.
+      `fitbit` is now `health`). The tools read the neutral backend contract
+      (`health_data`, `health_log_id`); see the backend `docs/api-contract-rename.md`.
 
 ## Configuration
 

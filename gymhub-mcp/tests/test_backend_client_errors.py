@@ -23,7 +23,7 @@ def _mock_response(monkeypatch, status, json_body):
     ("GOOGLE_HEALTH_RESPONSE_INVALID", "invalid response"),
 ])
 def test_google_health_codes_get_a_clear_message(monkeypatch, code, expected):
-    _mock_response(monkeypatch, 409, {"detail": {"stage": "fitbit_auth", "code": code,
+    _mock_response(monkeypatch, 409, {"detail": {"stage": "health_auth", "code": code,
                                                     "message": "raw", "retryable": False}})
     out = backend_client.get("/health/sync-status")
     assert backend_client.is_error(out)
