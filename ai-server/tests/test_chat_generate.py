@@ -277,6 +277,14 @@ async def test_cancellation_is_not_swallowed(stack):
 # Odd model output
 # ---------------------------------------------------------------------------
 
+async def test_a_function_call_without_args_runs_the_tool_with_empty_args(stack):
+    """Gemini sends ``args=None`` for a tool without parameters."""
+    stack.install(FakeGemini([Turn(chunk(call("get_user_profile", args=None))), Turn(chunk(text("ok")))]))
+    events = await stack.run()
+    assert FakeSession.instances[0].calls == [("get_user_profile", {})]
+    assert kinds(events) == ["thinking", "thinking", "text", "done"]
+
+
 async def test_an_empty_tool_result_is_sent_as_an_empty_object(stack, monkeypatch):
     async def empty(self, name, args):
         return SimpleNamespace(content=[])

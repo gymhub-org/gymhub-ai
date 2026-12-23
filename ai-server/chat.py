@@ -369,7 +369,7 @@ async def _generate(
                         fn_responses = []
                         for part in fn_parts:
                             fn_name = part.function_call.name
-                            fn_args = dict(part.function_call.args)
+                            fn_args = dict(part.function_call.args or {})
                             # Debug trace: which tool ran and with what arguments.
                             # The raw result can contain the user's health data, so
                             # it is logged only at DEBUG (set LOG_LEVEL=DEBUG to see
