@@ -130,9 +130,13 @@ def get_workouts(args: dict, user_id: str, db) -> dict:
 
 
 def get_exercise_prs(args: dict, user_id: str, db) -> dict:
-    """All-time personal records per exercise (optionally a single exercise)."""
+    """Personal records per exercise (optionally a single exercise).
+
+    The backend returns the max lift of the last 60 days per exercise, or the all-time max
+    when an exercise has no lift in that window. The endpoint takes no ``days`` parameter.
+    """
     exercise_name = args.get("exercise_name")
-    data = backend_client.get("/analytics/max-lifts", {"days": 3650})
+    data = backend_client.get("/analytics/max-lifts")
     if backend_client.is_error(data):
         return data
     items = data if isinstance(data, list) else []
@@ -268,7 +272,7 @@ def get_muscle_balance(args: dict, user_id: str, db) -> dict:
     totals_by_muscle: dict = {}
     for entry in balance:
         m = entry.get("muscle")
-        vol = entry.get("volume_kg") or entry.get("volume") or 0
+        vol = entry.get("volume") or 0
         totals_by_muscle[m] = round(totals_by_muscle.get(m, 0.0) + vol, 1)
     return {"balance": balance, "totals_by_muscle": totals_by_muscle}
 
@@ -628,7 +632,7 @@ def generate_workout_plan(args: dict, user_id: str, db) -> dict:
     muscle_balance: dict = {}
     for entry in balance_list:
         m = entry.get("muscle")
-        vol = entry.get("volume_kg") or entry.get("volume") or 0
+        vol = entry.get("volume") or 0
         muscle_balance[m] = round(muscle_balance.get(m, 0.0) + vol, 1)
 
     return {

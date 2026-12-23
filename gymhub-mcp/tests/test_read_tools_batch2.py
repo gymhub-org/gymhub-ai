@@ -359,7 +359,7 @@ def test_generate_plan_groups_by_muscle(fake):
         {"exercise_name": "Press Banca", "muscle_name": "pecho", "max_value": 80.0, "measurement": "kg"},
     ])
     fake.set("/analytics/muscle-balance", [
-        {"muscle": "pecho", "volume_kg": 200.0, "week": "2026-W25"},
+        {"muscle": "pecho", "volume": 200.0, "week": "2026-W25"},
     ])
     out = read_tools.generate_workout_plan(
         {"focus_muscle_groups": ["pecho"], "goal": "fuerza", "intensity_level": "high"}, "u", None

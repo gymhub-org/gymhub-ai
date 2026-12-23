@@ -34,7 +34,8 @@ def get_workouts(days: int = 30, limit: int = 20) -> dict:
 
 @mcp.tool()
 def get_exercise_prs(exercise_name: Optional[str] = None) -> dict:
-    """Devuelve los récords personales (máximos históricos) del usuario por ejercicio.
+    """Devuelve los récords personales del usuario por ejercicio: el máximo de los últimos 60 días
+    o, si no hay registros en ese periodo, el máximo histórico.
 
     Si se especifica exercise_name se filtra por nombre (búsqueda parcial).
     Incluye músculo trabajado, valor máximo, unidad y fecha del récord.

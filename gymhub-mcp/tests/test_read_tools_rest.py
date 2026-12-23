@@ -45,9 +45,9 @@ def test_summary_propagates_error(fake):
 
 def test_muscle_balance_totals(fake):
     fake.set("/analytics/muscle-balance", [
-        {"week": "2026-W10", "muscle": "pecho", "volume_kg": 100.0},
-        {"week": "2026-W11", "muscle": "pecho", "volume_kg": 50.0},
-        {"week": "2026-W10", "muscle": "espalda", "volume_kg": 30.0},
+        {"week": "2026-W10", "muscle": "pecho", "volume": 100.0},
+        {"week": "2026-W11", "muscle": "pecho", "volume": 50.0},
+        {"week": "2026-W10", "muscle": "espalda", "volume": 30.0},
     ])
     out = read_tools.get_muscle_balance({"days": 90}, "u", None)
     assert fake.params_for("/analytics/muscle-balance") == {"days": 90}
@@ -133,7 +133,8 @@ def test_prs_all(fake):
     lifts = [_max_lift("Press Banca", "pecho", 60), _max_lift("Sentadilla", "pierna", 100)]
     fake.set("/analytics/max-lifts", lifts)
     out = read_tools.get_exercise_prs({}, "u", None)
-    assert fake.params_for("/analytics/max-lifts") == {"days": 3650}
+    # The endpoint has no ``days`` parameter (it returns the last 60 days, all-time as fallback).
+    assert fake.params_for("/analytics/max-lifts") is None
     assert out["prs"] == lifts
 
 
