@@ -67,7 +67,9 @@ class FakeBackend:
             elif path in self.responses:
                 raw = self.responses[path]
             else:
-                return op.default_response()
+                answer = op.default_response()
+                op.check_response(answer)
+                return answer
             schema = op.response_schema()
             if schema is None or is_error_envelope(raw):
                 answer = copy.deepcopy(raw)
