@@ -525,7 +525,13 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
     cutoff_14d = (now - timedelta(days=14)).isoformat()
 
     workouts_data = backend_client.get("/workouts", {"start_date": cutoff_14d})
-    workouts = (workouts_data if isinstance(workouts_data, list) else [])[-3:]
+    # The backend lists workouts newest first, but sort anyway so the three most
+    # recent ones are used whatever the response order is.
+    workouts = sorted(
+        workouts_data if isinstance(workouts_data, list) else [],
+        key=lambda w: str(w.get("start_time", "")),
+        reverse=True,
+    )[:3]
 
     total_volume = _volume_from_workouts(workouts)
     total_duration = 0.0

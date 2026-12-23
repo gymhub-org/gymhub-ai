@@ -310,6 +310,30 @@ def test_suggest_recovery_aggregates(fake):
     assert out["avg_resting_hr"] == 60
 
 
+def test_suggest_recovery_uses_the_three_newest_workouts(fake):
+    # The backend returns /workouts newest first (start_time DESC).
+    newest_first = [
+        _workout(id_=f"w-{day}", start=f"2026-06-{day:02d}T18:00:00", end=f"2026-06-{day:02d}T19:00:00",
+                 sets=[_set(value=str(volume))])
+        for day, volume in [(21, 50), (19, 40), (17, 30), (15, 20), (13, 10)]
+    ]
+    fake.set("/workouts", newest_first)
+    out = read_tools.suggest_recovery_protocol({}, "u", None)
+    assert out["workout_count"] == 3
+    assert out["total_load_kg"] == 120.0  # 50 + 40 + 30, not the oldest 10 + 20 + 30
+    assert out["total_duration_min"] == 180.0
+
+
+def test_suggest_recovery_does_not_depend_on_the_response_order(fake):
+    days = [(13, 10), (15, 20), (17, 30), (19, 40), (21, 50)]
+    fake.set("/workouts", [
+        _workout(id_=f"w-{day}", start=f"2026-06-{day:02d}T18:00:00", end=f"2026-06-{day:02d}T19:00:00",
+                 sets=[_set(value=str(volume))])
+        for day, volume in days
+    ])
+    assert read_tools.suggest_recovery_protocol({}, "u", None)["total_load_kg"] == 120.0
+
+
 def test_suggest_recovery_no_data(fake):
     fake.set("/workouts", [])
     fake.set("/health/sleep", [])
