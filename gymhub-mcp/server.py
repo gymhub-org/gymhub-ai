@@ -34,7 +34,8 @@ def get_workouts(days: int = 30, limit: int = 20) -> dict:
 
 @mcp.tool()
 def get_exercise_prs(exercise_name: Optional[str] = None) -> dict:
-    """Devuelve los récords personales (máximos históricos) del usuario por ejercicio.
+    """Devuelve los récords personales del usuario por ejercicio: el máximo de los últimos 60 días
+    o, si no hay registros en ese periodo, el máximo histórico.
 
     Si se especifica exercise_name se filtra por nombre (búsqueda parcial).
     Incluye músculo trabajado, valor máximo, unidad y fecha del récord.
@@ -423,6 +424,9 @@ def suggest_recovery_protocol(reason: str = "") -> dict:
 
     Analiza últimos 3 entrenamientos (volumen + duración), sueño (7 días) y
     frecuencia cardíaca en reposo para detectar fatiga acumulada.
+
+    reason: lo que cuenta el usuario (lesión, mal sueño, agujetas, cansancio). Elige el foco
+    y los consejos devueltos (injury, sleep, soreness, fatigue); vacío o desconocido = general.
     """
     return read_tools.suggest_recovery_protocol({"reason": reason}, USER_ID, None)
 
@@ -438,6 +442,9 @@ def generate_workout_plan(
 
     Consulta ejercicios disponibles por grupo muscular, PRs del usuario y
     equilibrio muscular. Devuelve datos estructurados para que el LLM construya el plan.
+
+    duration_weeks: duración del plan en semanas, entero entre 1 y 52. Se devuelve en el
+    resultado para que el plan tenga exactamente esa duración.
     """
     return read_tools.generate_workout_plan(
         {

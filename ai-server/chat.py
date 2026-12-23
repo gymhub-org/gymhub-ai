@@ -369,14 +369,24 @@ async def _generate(
                         fn_responses = []
                         for part in fn_parts:
                             fn_name = part.function_call.name
-                            fn_args = dict(part.function_call.args)
+                            fn_args = dict(part.function_call.args or {})
                             # Debug trace: which tool ran and with what arguments.
                             # The raw result can contain the user's health data, so
                             # it is logged only at DEBUG (set LOG_LEVEL=DEBUG to see
                             # the full payload); INFO keeps just the tool + args.
                             logger.info("🔧 tool call → %s args=%s", fn_name, fn_args)
-                            tool_result = await session.call_tool(fn_name, fn_args)
-                            result_text = tool_result.content[0].text if tool_result.content else "{}"
+                            try:
+                                tool_result = await session.call_tool(fn_name, fn_args)
+                                result_text = tool_result.content[0].text if tool_result.content else "{}"
+                            except Exception as exc:
+                                # Hand the failure to the model so it can tell the user; the
+                                # loop (and its iteration cap) goes on. Cancellation is a
+                                # BaseException and still propagates.
+                                logger.exception("Tool %s failed for user %s", fn_name, user.id)
+                                result_text = json.dumps(
+                                    {"error": f"La herramienta {fn_name} falló: {_unwrap_exc(exc)}"},
+                                    ensure_ascii=False,
+                                )
                             logger.debug("🔧 tool result ← %s: %s", fn_name, result_text)
                             fn_responses.append(
                                 genai_types.Part(
@@ -388,9 +398,12 @@ async def _generate(
                             )
                         contents.append(genai_types.Content(role="user", parts=fn_responses))
                     else:
-                        # Answer turn: the text was already streamed above.
-                        await asyncio.to_thread(_save_msg, user.token, "assistant", text_buf)
-                        produced_text = True
+                        # Answer turn: the text was already streamed above. An empty turn
+                        # is not an answer: leave ``produced_text`` False so the no-tools
+                        # fallback below runs (and reports an error if it is empty too).
+                        if text_buf.strip():
+                            await asyncio.to_thread(_save_msg, user.token, "assistant", text_buf)
+                            produced_text = True
                         break
 
                 if not produced_text:

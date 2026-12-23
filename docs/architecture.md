@@ -80,6 +80,34 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `log_nutrition` | write | Log a meal with foods and macros |
 | `log_mood_and_energy` | write | Log daily mood and energy (upsert by date) |
 
+## Backend contract tests (`gymhub-mcp/tests`)
+
+The MCP tools only know the backend through its REST API, so the tests treat the backend's
+OpenAPI schema as the oracle.
+
+| File | Role |
+|---|---|
+| `tests/contract/openapi.json` | Committed snapshot of gymhub-backend's OpenAPI schema (`info.x-gymhub-backend-commit` records the commit). |
+| `scripts/export_openapi.py` | Regenerates the snapshot. Read-only: imports the FastAPI app and calls `app.openapi()`. |
+| `tests/contract_support.py` | Loads the snapshot: route lookup (exact path, trailing slash included), query-param / body / response validation (`jsonschema`), sample generation. |
+| `tests/conftest.py` `FakeBackend` | Answers only routes of the snapshot and validates every request and every fixture against it (unknown fields, wrong types and undeclared query params fail; missing required fields of a fixture are filled with samples). |
+| `tests/test_contract.py`, `test_backend_routes.py` | Strictness of the fake, and a static check that every path, query key and body key the tools use is in the snapshot. |
+
+Refresh the snapshot whenever the backend API changes (new or renamed routes, params or
+response fields), from a checkout of backend `main` and its virtualenv:
+
+```bash
+cd <gymhub-backend checkout, at origin/main>
+<backend venv>/bin/python <gymhub-ai>/gymhub-mcp/scripts/export_openapi.py . \
+    <gymhub-ai>/gymhub-mcp/tests/contract/openapi.json
+cd <gymhub-ai>/gymhub-mcp && python -m pytest -q
+```
+
+A failing test after a refresh is the point: it names the tool or fixture that no longer
+matches the backend. Routes the backend declares without a response model (`List[dict]`)
+are described by hand in `UNTYPED_RESPONSES`; a test fails once the backend types one so the
+entry can be deleted.
+
 ## CI/CD
 
 | Workflow | Trigger | Jobs |

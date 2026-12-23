@@ -359,7 +359,7 @@ def test_generate_plan_groups_by_muscle(fake):
         {"exercise_name": "Press Banca", "muscle_name": "pecho", "max_value": 80.0, "measurement": "kg"},
     ])
     fake.set("/analytics/muscle-balance", [
-        {"muscle": "pecho", "volume_kg": 200.0, "week": "2026-W25"},
+        {"muscle": "pecho", "volume": 200.0, "week": "2026-W25"},
     ])
     out = read_tools.generate_workout_plan(
         {"focus_muscle_groups": ["pecho"], "goal": "fuerza", "intensity_level": "high"}, "u", None
@@ -525,3 +525,70 @@ def test_log_weight_rejects_a_non_numeric_weight(fake):
     out = write_tools.log_weight({"date": "2026-06-21", "weight_kg": "abc"}, "token")
     assert "error" in out
     assert fake.calls == []
+
+
+# --------------------------------------------------------------------------
+# generate_workout_plan: duration_weeks (1-52)
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("weeks", [1, 4, 52])
+def test_plan_reflects_the_requested_weeks(fake, weeks):
+    out = read_tools.generate_workout_plan(
+        {"duration_weeks": weeks, "focus_muscle_groups": ["pecho"], "goal": "fuerza"}, "u", None)
+    assert out["duration_weeks"] == weeks
+
+
+def test_plan_accepts_weeks_sent_as_a_numeric_string(fake):
+    out = read_tools.generate_workout_plan({"duration_weeks": "8", "focus_muscle_groups": []}, "u", None)
+    assert out["duration_weeks"] == 8
+
+
+def test_plan_defaults_to_four_weeks(fake):
+    assert read_tools.generate_workout_plan({"focus_muscle_groups": []}, "u", None)["duration_weeks"] == 4
+
+
+@pytest.mark.parametrize("weeks", [0, -1, 53, 1000, "abc", None, 2.5])
+def test_plan_rejects_weeks_out_of_range_without_calling_the_backend(fake, weeks):
+    out = read_tools.generate_workout_plan({"duration_weeks": weeks, "focus_muscle_groups": ["pecho"]}, "u", None)
+    assert "error" in out and "duration_weeks" in out["error"]
+    assert fake.calls == []
+
+
+# --------------------------------------------------------------------------
+# suggest_recovery_protocol: the reason picks the focus and the advice
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("reason,focus", [
+    ("Estoy muy cansado", "fatigue"),
+    ("tengo agujetas en las piernas", "soreness"),
+    ("duermo fatal, insomnio", "sleep"),
+    ("me duele el hombro, creo que es una lesión", "injury"),
+    ("Injury in my knee", "injury"),
+])
+def test_recovery_reason_picks_the_focus(fake, reason, focus):
+    out = read_tools.suggest_recovery_protocol({"reason": reason}, "u", None)
+    assert out["focus"] == focus
+    assert out["reason"] == reason
+    assert out["advice"] and all(isinstance(a, str) for a in out["advice"])
+
+
+def test_different_reasons_give_different_advice(fake):
+    fatigue = read_tools.suggest_recovery_protocol({"reason": "cansancio"}, "u", None)["advice"]
+    injury = read_tools.suggest_recovery_protocol({"reason": "lesión"}, "u", None)["advice"]
+    assert fatigue != injury
+
+
+@pytest.mark.parametrize("args", [{}, {"reason": ""}, {"reason": "   "}, {"reason": None}, {"reason": "quiero un helado"}])
+def test_an_empty_or_unknown_reason_gets_general_advice(fake, args):
+    out = read_tools.suggest_recovery_protocol(args, "u", None)
+    assert out["focus"] == "general"
+    assert out["advice"]
+
+
+def test_the_reason_does_not_change_the_measured_signals(fake):
+    a = read_tools.suggest_recovery_protocol({"reason": "cansancio"}, "u", None)
+    b = read_tools.suggest_recovery_protocol({}, "u", None)
+    for key in ("total_load_kg", "workout_count", "sleep_deficit", "avg_resting_hr"):
+        assert a[key] == b[key]

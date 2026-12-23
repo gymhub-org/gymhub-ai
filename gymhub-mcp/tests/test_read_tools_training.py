@@ -121,11 +121,10 @@ def test_workout_detail_groups_sets_and_includes_health(fake):
     assert out["health"]["calories"] == 400
 
 
-def test_workout_detail_ignores_the_removed_fitbit_field(fake):
+def test_workout_detail_without_health_data_has_no_health_block(fake):
     fake.set("/workouts/w-1", {
         "id": "w-1", "title": "Pecho", "start_time": "2026-03-01T18:00:00",
-        "end_time": "2026-03-01T19:00:00", "exercise_sets": [],
-        "fitbit_data": {"calories": 400, "duration_ms": 3_600_000},
+        "end_time": "2026-03-01T19:00:00", "exercise_sets": [], "health_data": None,
     })
     out = read_tools.get_workout_detail({"workout_id": "w-1"}, "u", None)
     assert out["health"] is None

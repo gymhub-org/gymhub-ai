@@ -1,5 +1,5 @@
+import copy
 import os
-import re
 import sys
 
 # Make the gymhub-mcp package modules importable (they are top-level scripts).
@@ -11,49 +11,7 @@ os.environ.setdefault("GYMHUB_TOKEN", "test-token")
 import pytest  # noqa: E402
 
 import backend_client  # noqa: E402
-
-
-# Backend routes the tools call, copied from the route decorators of gymhub-backend
-# (``app/routers``). Trailing slashes matter: FastAPI redirects (307) when they differ.
-# Phase 2 of the test audit replaces this table with the backend OpenAPI snapshot.
-BACKEND_ROUTES = [
-    ("GET", "/analytics/weight-progress"),
-    ("GET", "/analytics/frequency"),
-    ("GET", "/analytics/max-lifts"),
-    ("GET", "/analytics/summary"),
-    ("GET", "/analytics/workout-frequency"),
-    ("GET", "/analytics/volume-trend"),
-    ("GET", "/analytics/muscle-balance"),
-    ("GET", "/analytics/session-durations"),
-    ("GET", "/analytics/exercise-history/{id}"),
-    ("GET", "/auth/me"),
-    ("GET", "/exercises"),
-    ("POST", "/exercises"),
-    ("GET", "/exercises/{id}/media"),
-    ("GET", "/muscles"),
-    ("POST", "/exercise-requests"),
-    ("GET", "/exercise-requests/my"),
-    ("GET", "/health/daily"),
-    ("GET", "/health/sleep"),
-    ("GET", "/weight/"),
-    ("POST", "/weight/"),
-    ("DELETE", "/weight/{id}"),
-    ("GET", "/workouts"),
-    ("POST", "/workouts"),
-    ("GET", "/workouts/cardio-pending"),
-    ("POST", "/workouts/sync-cardio-to-calendar"),
-    ("GET", "/workouts/{id}"),
-    ("PUT", "/workouts/{id}"),
-    ("POST", "/workouts/{id}/sync-health"),
-]
-
-
-def _route_matches(method: str, path: str) -> bool:
-    for route_method, template in BACKEND_ROUTES:
-        pattern = re.escape(template).replace(r"\{id\}", "[^/]+")
-        if route_method == method and re.fullmatch(pattern, path):
-            return True
-    return False
+from contract_support import CONTRACT, STATS, ContractViolation, is_error_envelope  # noqa: E402
 
 
 def _toggle_slash(path: str) -> str:
@@ -61,18 +19,25 @@ def _toggle_slash(path: str) -> str:
 
 
 class FakeBackend:
-    """Records calls and answers like the real backend would, keyed by path.
+    """Records calls and answers like the real backend, as described by the OpenAPI snapshot.
 
-    It is never more permissive than the backend: a call to a route the backend does
-    not have raises, and a trailing-slash mismatch behaves like FastAPI + backend_client
-    (307 for POST/PUT/DELETE, which the client never follows; GET follows the redirect).
+    Every call is checked against ``contract_support.CONTRACT`` before it is answered: the
+    route (method + exact path, trailing slash included), the query params and the JSON
+    body. Every fixture is checked on the way out: unknown or mistyped fields fail, and the
+    required fields a test does not mention are filled with schema-valid samples. Anything
+    that breaks the contract raises ``ContractViolation`` (a ``BaseException``, so the tools'
+    ``except Exception`` cannot swallow it) and is also recorded in ``violations``.
+
+    A path the test did not set answers the smallest valid response of the route (an empty
+    list for list routes). A trailing-slash mismatch behaves like FastAPI + backend_client:
+    307 for POST/PUT/DELETE, which the client never follows; GET follows the redirect.
     """
 
     def __init__(self):
         self.calls: list[tuple[str, str, dict | None]] = []  # (method, path, body/params)
         self.responses: dict[str, object] = {}
         self._queues: dict[str, list] = {}
-        self.default = []
+        self.violations: list[str] = []
 
     def set(self, path: str, response):
         self.responses[path] = response
@@ -81,32 +46,56 @@ class FakeBackend:
         """Queue responses for a path; sequential calls pop the next one."""
         self._queues[path] = list(responses)
 
-    def _respond(self, path: str, method: str = "GET"):
-        if not _route_matches(method, path):
-            if _route_matches(method, _toggle_slash(path)):
-                if method != "GET":
-                    return {"error": "backend HTTP 307", "detail": ""}
+    def _fail(self, message: str):
+        self.violations.append(message)
+        raise ContractViolation(message)
+
+    def _respond(self, path: str, method: str, params: dict | None, body):
+        op = CONTRACT.find(method, path)
+        if op is None:
+            toggled = CONTRACT.find(method, _toggle_slash(path))
+            if toggled is None:
+                self._fail(f"the backend has no route {method} {path}")
+            if method != "GET":
+                return {"error": "backend HTTP 307", "detail": ""}
+            op = toggled  # the client follows the redirect of a GET (same query is not re-sent)
+            params = None
+        try:
+            op.check_request(params, body)
+            if path in self._queues and self._queues[path]:
+                raw = self._queues[path].pop(0)
+            elif path in self.responses:
+                raw = self.responses[path]
             else:
-                raise AssertionError(f"the backend has no route {method} {path}")
-        if path in self._queues and self._queues[path]:
-            return self._queues[path].pop(0)
-        return self.responses.get(path, self.default)
+                answer = op.default_response()
+                op.check_response(answer)
+                return answer
+            schema = op.response_schema()
+            if schema is None or is_error_envelope(raw):
+                answer = copy.deepcopy(raw)
+            else:
+                answer = op.complete(schema, raw)
+            op.check_response(answer)
+            return answer
+        except ContractViolation as exc:
+            self.violations.append(str(exc))
+            raise
 
     def get(self, path: str, params: dict | None = None, timeout: float = 30.0):
         self.calls.append(("GET", path, params))
-        return self._respond(path, "GET")
+        return self._respond(path, "GET", params, None)
 
     def post(self, path: str, json: dict | None = None, params: dict | None = None, timeout: float = 30.0):
         self.calls.append(("POST", path, json or params))
-        return self._respond(path, "POST")
+        return self._respond(path, "POST", params, json)
 
     def put(self, path: str, json: dict | None = None, timeout: float = 30.0):
         self.calls.append(("PUT", path, json))
-        return self._respond(path, "PUT")
+        return self._respond(path, "PUT", None, json)
 
     def delete(self, path: str, timeout: float = 30.0):
         self.calls.append(("DELETE", path, None))
-        return self._respond(path, "DELETE")
+        return self._respond(path, "DELETE", None, None)
 
     def last_path(self):
         return self.calls[-1][1] if self.calls else None
@@ -129,4 +118,11 @@ def fake(monkeypatch):
     monkeypatch.setattr(backend_client, "post", fb.post)
     monkeypatch.setattr(backend_client, "put", fb.put)
     monkeypatch.setattr(backend_client, "delete", fb.delete)
-    return fb
+    yield fb
+    assert not fb.violations, "contract violations:\n" + "\n".join(fb.violations)
+
+
+def pytest_terminal_summary(terminalreporter):
+    terminalreporter.write_line(
+        f"backend contract: {STATS['requests']} requests and {STATS['responses']} responses "
+        f"checked against the OpenAPI snapshot (backend commit {CONTRACT.backend_commit[:7]})")

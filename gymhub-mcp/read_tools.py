@@ -130,9 +130,13 @@ def get_workouts(args: dict, user_id: str, db) -> dict:
 
 
 def get_exercise_prs(args: dict, user_id: str, db) -> dict:
-    """All-time personal records per exercise (optionally a single exercise)."""
+    """Personal records per exercise (optionally a single exercise).
+
+    The backend returns the max lift of the last 60 days per exercise, or the all-time max
+    when an exercise has no lift in that window. The endpoint takes no ``days`` parameter.
+    """
     exercise_name = args.get("exercise_name")
-    data = backend_client.get("/analytics/max-lifts", {"days": 3650})
+    data = backend_client.get("/analytics/max-lifts")
     if backend_client.is_error(data):
         return data
     items = data if isinstance(data, list) else []
@@ -268,7 +272,7 @@ def get_muscle_balance(args: dict, user_id: str, db) -> dict:
     totals_by_muscle: dict = {}
     for entry in balance:
         m = entry.get("muscle")
-        vol = entry.get("volume_kg") or entry.get("volume") or 0
+        vol = entry.get("volume") or 0
         totals_by_muscle[m] = round(totals_by_muscle.get(m, 0.0) + vol, 1)
     return {"balance": balance, "totals_by_muscle": totals_by_muscle}
 
@@ -535,8 +539,54 @@ def predict_performance_trend(args: dict, user_id: str, db) -> dict:
     }
 
 
+# Recovery focus picked from the user's own words (Spanish or English). First match wins,
+# so the most serious one is listed first.
+_RECOVERY_FOCUS = (
+    ("injury", ("lesi", "injur", "tendin", "esguince", "dolor articular", "me duele")),
+    ("sleep", ("sueño", "dormir", "duermo", "insomnio", "sleep")),
+    ("soreness", ("agujetas", "dolor muscular", "soreness", "doms", "sore")),
+    ("fatigue", ("fatig", "cansa", "agotad", "tired", "exhaust")),
+)
+
+_RECOVERY_ADVICE = {
+    "injury": [
+        "Para el ejercicio o la zona que duele y no entrenes con dolor.",
+        "Si el dolor persiste más de unos días, consulta a un fisioterapeuta o médico.",
+    ],
+    "sleep": [
+        "Apunta a 7-9 horas de sueño con horarios regulares.",
+        "Evita entrenar intenso en las 3 horas previas a dormir.",
+    ],
+    "soreness": [
+        "Haz movilidad y cardio suave; las agujetas no impiden entrenar otros grupos musculares.",
+        "Espera 48-72 horas antes de volver a cargar fuerte el músculo dolorido.",
+    ],
+    "fatigue": [
+        "Reduce el volumen un 20-30% esta semana (una semana de descarga).",
+        "Prioriza el sueño y la ingesta de proteínas y carbohidratos.",
+    ],
+    "general": [
+        "Alterna días de carga alta con días suaves y respeta al menos un día de descanso por semana.",
+    ],
+}
+
+
+def _recovery_focus(reason) -> str:
+    text = str(reason or "").strip().lower()
+    for focus, words in _RECOVERY_FOCUS:
+        if any(w in text for w in words):
+            return focus
+    return "general"
+
+
 def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
-    """Evaluate recovery signals: last 3 workouts, sleep, resting HR."""
+    """Evaluate recovery signals (last 3 workouts, sleep, resting HR) and pick advice from ``reason``.
+
+    ``reason`` is what the user says is wrong (injury, sleep, soreness, fatigue); an empty or
+    unrecognised reason gives the general advice.
+    """
+    reason = str(args.get("reason") or "").strip()
+    focus = _recovery_focus(reason)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     cutoff_14d = (now - timedelta(days=14)).isoformat()
 
@@ -578,7 +628,14 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
 
     sleep_deficit = avg_sleep_duration_h is not None and avg_sleep_duration_h < 7.0
 
+    advice = list(_RECOVERY_ADVICE[focus])
+    if sleep_deficit and focus != "sleep":
+        advice.append("Duermes menos de 7 h de media: mejorar el sueño acelerará tu recuperación.")
+
     return {
+        "reason": reason,
+        "focus": focus,
+        "advice": advice,
         "total_load_kg": round(total_volume, 1),
         "total_duration_min": round(total_duration, 1),
         "workout_count": len(workouts),
@@ -589,8 +646,28 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
     }
 
 
+MIN_PLAN_WEEKS, MAX_PLAN_WEEKS, DEFAULT_PLAN_WEEKS = 1, 52, 4
+
+
+def _plan_weeks(value) -> int | None:
+    """``duration_weeks`` as an int in [1, 52], or None when it is missing, fractional or out of range."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not number.is_integer() or not MIN_PLAN_WEEKS <= number <= MAX_PLAN_WEEKS:
+        return None
+    return int(number)
+
+
 def generate_workout_plan(args: dict, user_id: str, db) -> dict:
-    """Gather data for LLM to build a personalized workout plan."""
+    """Gather data for LLM to build a personalized workout plan of ``duration_weeks`` (1-52, default 4)."""
+    weeks = _plan_weeks(args.get("duration_weeks", DEFAULT_PLAN_WEEKS))
+    if weeks is None:
+        return {"error": f"duration_weeks must be a whole number of weeks between "
+                         f"{MIN_PLAN_WEEKS} and {MAX_PLAN_WEEKS}"}
     focus_groups: list = args.get("focus_muscle_groups", [])
     goal: str = args.get("goal", "")
     intensity_level: str = args.get("intensity_level", "moderate")
@@ -628,10 +705,11 @@ def generate_workout_plan(args: dict, user_id: str, db) -> dict:
     muscle_balance: dict = {}
     for entry in balance_list:
         m = entry.get("muscle")
-        vol = entry.get("volume_kg") or entry.get("volume") or 0
+        vol = entry.get("volume") or 0
         muscle_balance[m] = round(muscle_balance.get(m, 0.0) + vol, 1)
 
     return {
+        "duration_weeks": weeks,
         "focus_muscle_groups": focus_groups,
         "goal": goal,
         "intensity_level": intensity_level,
