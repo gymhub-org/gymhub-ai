@@ -388,9 +388,12 @@ async def _generate(
                             )
                         contents.append(genai_types.Content(role="user", parts=fn_responses))
                     else:
-                        # Answer turn: the text was already streamed above.
-                        await asyncio.to_thread(_save_msg, user.token, "assistant", text_buf)
-                        produced_text = True
+                        # Answer turn: the text was already streamed above. An empty turn
+                        # is not an answer: leave ``produced_text`` False so the no-tools
+                        # fallback below runs (and reports an error if it is empty too).
+                        if text_buf.strip():
+                            await asyncio.to_thread(_save_msg, user.token, "assistant", text_buf)
+                            produced_text = True
                         break
 
                 if not produced_text:
