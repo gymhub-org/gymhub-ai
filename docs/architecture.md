@@ -70,7 +70,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `create_workout` | write | Create workout with exercises and sets |
 | `add_set_to_workout` | write | Append a set to an existing workout |
 | `sync_pending_cardio` | write | Upload pending cardio workouts to Google Calendar |
-| `sync_fitbit_to_workout` | write | Associate Google Health data with a specific workout |
+| `sync_health_to_workout` | write | Associate Google Health data with a specific workout |
 | `save_memory` | write | Save a memory fact about the user |
 | `get_memories` | write | Retrieve all stored memories |
 | `log_weight` | write | Log/update body weight for a date |

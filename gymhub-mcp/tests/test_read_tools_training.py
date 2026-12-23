@@ -98,7 +98,7 @@ def test_session_durations_empty(fake):
 # get_workout_detail
 # ---------------------------------------------------------------------------
 
-def test_workout_detail_groups_sets_and_includes_fitbit(fake):
+def test_workout_detail_groups_sets_and_includes_health(fake):
     fake.set("/workouts/w-1", {
         "id": "w-1", "title": "Pecho", "start_time": "2026-03-01T18:00:00", "end_time": "2026-03-01T19:00:00",
         "exercise_sets": [
@@ -113,7 +113,7 @@ def test_workout_detail_groups_sets_and_includes_fitbit(fake):
     assert out["id"] == "w-1"
     assert out["duration_min"] == 60.0
     assert out["exercises"]["Press Banca"] == ["80 kg", "75 kg"]
-    assert out["fitbit"]["calories"] == 400
+    assert out["health"]["calories"] == 400
 
 
 def test_workout_detail_requires_id(fake):

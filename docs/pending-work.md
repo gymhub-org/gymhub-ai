@@ -15,8 +15,11 @@ Status after release v1.1.0 (2026-12-20): the MCP server exposes 36 tools
 - [ ] Decide whether to add a tool for `GET /workouts/health-pending`.
 - [ ] Decide whether to add PUT/DELETE workout tools (with confirmation in the
       chat before destructive actions).
-- [ ] Confirm no tool still calls the deprecated `*-fitbit-*` backend routes
-      before the backend removes them.
+- [x] Confirm no tool still calls the deprecated `*-fitbit-*` backend routes
+      before the backend removes them. No call found; Fitbit naming removed
+      (`sync_fitbit_to_workout` is now `sync_health_to_workout`, tool output key
+      `fitbit` is now `health`). Only the backend response field `fitbit_data`
+      is still read, until the backend renames it.
 
 ## Configuration
 

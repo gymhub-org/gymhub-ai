@@ -139,18 +139,19 @@ def sync_pending_cardio(args: dict, token: str) -> dict:
     }
 
 
-def sync_fitbit_to_workout(args: dict, token: str) -> dict:
+def sync_health_to_workout(args: dict, token: str) -> dict:
     """Associate Google Health activity data (calories, HR, AZM zones) with a specific workout."""
     workout_id: str = args.get("workout_id", "")
     data = backend_client.post(f"/workouts/{workout_id}/sync-health")
     if backend_client.is_error(data):
         return data
-    fitbit = data.get("fitbit_data") or {}
-    duration_min = round(fitbit["duration_ms"] / 60000, 1) if (fitbit.get("duration_ms") or 0) > 0 else None
+    # "fitbit_data" is the legacy backend field name (still returned); it holds provider-neutral health data.
+    health = data.get("fitbit_data") or {}
+    duration_min = round(health["duration_ms"] / 60000, 1) if (health.get("duration_ms") or 0) > 0 else None
     return {
         "success": True,
-        "calories": fitbit.get("calories"),
-        "heart_rate_avg": fitbit.get("heart_rate_avg"),
+        "calories": health.get("calories"),
+        "heart_rate_avg": health.get("heart_rate_avg"),
         "duration_min": duration_min,
     }
 
