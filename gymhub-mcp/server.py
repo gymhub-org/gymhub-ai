@@ -315,13 +315,13 @@ def sync_pending_cardio() -> dict:
 
 
 @mcp.tool()
-def sync_fitbit_to_workout(workout_id: str) -> dict:
+def sync_health_to_workout(workout_id: str) -> dict:
     """Asocia los datos de salud de Google Health (calorías, FC media, zonas AZM) a un workout específico.
 
     El backend busca la actividad de Google Health más cercana en tiempo y la vincula al workout.
     Devuelve calorías, FC media y duración tras la sincronización.
     """
-    return write_tools.sync_fitbit_to_workout({"workout_id": workout_id}, TOKEN)
+    return write_tools.sync_health_to_workout({"workout_id": workout_id}, TOKEN)
 
 
 @mcp.tool()

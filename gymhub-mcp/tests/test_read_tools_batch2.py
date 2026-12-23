@@ -16,11 +16,11 @@ def _day(days_ago: int) -> str:
 # ---------------------------------------------------------------------------
 
 def _workout(id_="w-1", title="Pecho", start="2026-06-21T18:00:00", end="2026-06-21T19:00:00",
-             sets=None, fitbit=None):
+             sets=None, health=None):
     return {
         "id": id_, "title": title, "start_time": start, "end_time": end,
         "exercise_sets": sets or [],
-        "fitbit_data": fitbit,
+        "fitbit_data": health,
     }
 
 
@@ -51,12 +51,12 @@ def test_get_workouts_groups_sets(fake):
     assert out["workouts"][0]["exercises"]["Press Banca"] == ["80 kg", "75 kg"]
 
 
-def test_get_workouts_duration_from_fitbit(fake):
-    fitbit = {"duration_ms": 3_600_000, "calories": 500, "heart_rate_avg": 140}
-    fake.set("/workouts", [_workout(fitbit=fitbit)])
+def test_get_workouts_duration_from_health(fake):
+    health = {"duration_ms": 3_600_000, "calories": 500, "heart_rate_avg": 140}
+    fake.set("/workouts", [_workout(health=health)])
     out = read_tools.get_workouts({}, "u", None)
     assert out["workouts"][0]["duration_min"] == 60.0
-    assert out["workouts"][0]["fitbit"]["calories"] == 500
+    assert out["workouts"][0]["health"]["calories"] == 500
 
 
 def test_get_workouts_duration_from_times(fake):
@@ -290,7 +290,7 @@ def test_predict_trend_not_found(fake):
 
 def test_suggest_recovery_aggregates(fake):
     s = _set(value="100", measurement="kg")
-    fake.set("/workouts", [_workout(sets=[s, s], fitbit={"duration_ms": 3_600_000, "calories": 400})])
+    fake.set("/workouts", [_workout(sets=[s, s], health={"duration_ms": 3_600_000, "calories": 400})])
     fake.set("/health/sleep", [
         {"date": "2026-06-21", "duration_ms": 6_000_000, "efficiency": 75}
     ])
