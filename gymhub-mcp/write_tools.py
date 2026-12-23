@@ -145,8 +145,8 @@ def sync_health_to_workout(args: dict, token: str) -> dict:
     data = backend_client.post(f"/workouts/{workout_id}/sync-health")
     if backend_client.is_error(data):
         return data
-    # "fitbit_data" is the legacy backend field name (still returned); it holds provider-neutral health data.
-    health = data.get("fitbit_data") or {}
+    # The endpoint returns the health record itself (flat), not a workout wrapping it.
+    health = data
     duration_min = round(health["duration_ms"] / 60000, 1) if (health.get("duration_ms") or 0) > 0 else None
     return {
         "success": True,
