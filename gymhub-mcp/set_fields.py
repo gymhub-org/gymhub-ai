@@ -51,6 +51,36 @@ def build_set(entry: dict) -> dict:
     return {"error": "A set needs its fields: reps, weight_kg, duration_s and/or distance_m, as the exercise's tracking type requires."}
 
 
+# Per tracking type: the fields a set needs, and those it may also carry (backend ``set_model``).
+_REQUIRED = {
+    "weight_reps": ("reps", "weight_kg"),
+    "reps": ("reps",),
+    "duration": ("duration_s",),
+    "weight_duration": ("weight_kg", "duration_s"),
+    "cardio": (),
+}
+_OPTIONAL = {"reps": ("weight_kg",), "cardio": ("duration_s", "distance_m")}
+
+
+def check_for_type(tracking_type, fields: dict) -> str | None:
+    """Why set-model ``fields`` do not fit ``tracking_type``, or ``None`` when they do.
+
+    An unknown or missing type is not checked (the backend decides); legacy pairs never are.
+    """
+    if tracking_type not in _REQUIRED or "value" in fields:
+        return None
+    given = {k for k in fields if k in SET_FIELDS}
+    missing = [k for k in _REQUIRED[tracking_type] if k not in given]
+    if missing:
+        return f"{tracking_type} sets need {', '.join(missing)}."
+    if tracking_type == "cardio" and not given & {"duration_s", "distance_m"}:
+        return "cardio sets need duration_s or distance_m."
+    extra = sorted(given - set(_REQUIRED[tracking_type]) - set(_OPTIONAL.get(tracking_type, ())))
+    if extra:
+        return f"{tracking_type} sets do not take {', '.join(extra)}."
+    return None
+
+
 def describe_set(fields: dict) -> str:
     """Short text of a set for the tool's answer: ``8 reps, 80 kg`` (or the legacy ``80 kg``)."""
     if "value" in fields:

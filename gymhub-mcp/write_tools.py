@@ -6,7 +6,7 @@ import httpx
 
 import backend_client
 from exercise_resolution import resolve_exercise
-from set_fields import build_set, describe_set, resend_stored_set
+from set_fields import build_set, check_for_type, describe_set, resend_stored_set
 
 
 def create_workout(args: dict, token: str) -> dict:
@@ -22,11 +22,14 @@ def create_workout(args: dict, token: str) -> dict:
         found = resolve_exercise(ex_name)
         if "error" in found:
             return found
-        ex_id = found["exercise"]["id"]
+        ex_id, kind = found["exercise"]["id"], found["exercise"]["tracking_type"]
         for number, s in enumerate(ex_entry.get("sets", []), start=1):
             fields = build_set(s)
             if "error" in fields:
                 return {"error": f"{ex_name}, set {number}: {fields['error']}"}
+            misfit = check_for_type(kind, fields)
+            if misfit:
+                return {"error": f"{ex_name}, set {number}: {misfit} Nothing was written."}
             exercise_sets.append({"exercise_id": ex_id, **fields, "is_completed": True})
 
     data = backend_client.post("/workouts", json={
@@ -70,6 +73,9 @@ def add_set_to_workout(args: dict, token: str) -> dict:
     if "error" in found:
         return found
     ex_id, resolved_name = found["exercise"]["id"], found["exercise"]["name"]
+    misfit = check_for_type(found["exercise"]["tracking_type"], new_fields)
+    if misfit:
+        return {"error": f"{resolved_name}: {misfit} Nothing was written."}
 
     new_set = {"exercise_id": ex_id, **new_fields, "is_completed": True}
     updated_sets = existing_sets + [new_set]

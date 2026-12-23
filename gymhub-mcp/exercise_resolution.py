@@ -17,7 +17,7 @@ def _label(entry: dict) -> str:
 def resolve_exercise(exercise_name) -> dict:
     """Resolve ``exercise_name`` to one exercise.
 
-    Returns ``{"exercise": {"id": ..., "name": ...}}`` for a certain match. Anything else is
+    Returns ``{"exercise": {"id": ..., "name": ..., "tracking_type": ...}}`` for a certain match. Anything else is
     a dict with ``"error"`` that a tool returns to the model as is, so that it writes
     nothing: a backend error, an ambiguous name (with its ``candidates``) or an unknown one.
     """
@@ -34,7 +34,9 @@ def resolve_exercise(exercise_name) -> dict:
     status = data.get("status") if isinstance(data, dict) else None
     exercise = data.get("exercise") if status == "matched" else None
     if status == "matched" and isinstance(exercise, dict) and exercise.get("id"):
-        return {"exercise": {"id": exercise["id"], "name": _label(exercise)}}
+        return {"exercise": {
+            "id": exercise["id"], "name": _label(exercise), "tracking_type": exercise.get("tracking_type"),
+        }}
     if status == "ambiguous" and data.get("candidates"):
         return {
             "error": (

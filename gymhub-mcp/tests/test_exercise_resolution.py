@@ -190,3 +190,15 @@ def test_request_exercise_does_not_create_a_request_when_the_catalog_cannot_be_c
     out = _request(fake)
     assert out["ok"] is False
     assert fake.calls_for("/exercise-requests", "POST") == []
+
+
+def test_a_match_carries_the_tracking_type_of_the_exercise():
+    from unittest import mock
+
+    import backend_client
+    import exercise_resolution
+
+    answer = matched({**entry("ex-1", "Plancha"), "tracking_type": "duration"})
+    with mock.patch.object(backend_client, "get", return_value=answer):
+        assert exercise_resolution.resolve_exercise("Plancha")["exercise"] == {
+            "id": "ex-1", "name": "Plancha", "tracking_type": "duration"}

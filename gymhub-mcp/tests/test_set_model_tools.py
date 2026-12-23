@@ -23,8 +23,9 @@ SETS_BY_TYPE = {
 }
 
 
-def _entry(id_="ex-1", name="Press Banca"):
-    return {"id": id_, "name": name, "slug": id_, "muscle_id": "m1", "muscle": {"id": "m1", "name": "pecho"}}
+def _entry(id_="ex-1", name="Press Banca", tracking_type=None):
+    return {"id": id_, "name": name, "slug": id_, "muscle_id": "m1", "muscle": {"id": "m1", "name": "pecho"},
+            "tracking_type": tracking_type}
 
 
 def _create(sets, name="Press Banca"):
@@ -229,3 +230,57 @@ def test_add_set_wrapper_passes_the_set_fields_through_to_the_backend(fake, monk
     out = wrapper(workout_id="w-1", exercise_name="Press Banca", reps=8, weight_kg=80)
     assert out["success"] is True
     assert _put_sets(fake) == [{"exercise_id": "ex-1", "is_completed": True, "reps": 8, "weight_kg": 80}]
+
+
+# --- the exercise's tracking type -------------------------------------------
+
+BAD_FOR_TYPE = [
+    ("weight_reps", {"weight_kg": 80}, "reps"),
+    ("weight_reps", {"reps": 8, "weight_kg": 80, "duration_s": 5}, "duration_s"),
+    ("reps", {"duration_s": 30}, "reps"),
+    ("duration", {"reps": 5}, "duration_s"),
+    ("weight_duration", {"weight_kg": 20}, "duration_s"),
+    ("cardio", {"reps": 5}, "duration_s"),
+]
+
+
+@pytest.mark.parametrize("kind,fields,named", BAD_FOR_TYPE)
+def test_create_workout_checks_the_set_against_the_tracking_type_before_writing(fake, kind, fields, named):
+    fake.set(RESOLVE, matched(_entry(tracking_type=kind)))
+    out = _create([fields])
+    assert "error" in out and kind in out["error"] and named in out["error"]
+    assert not [c for c in fake.calls if c[0] == "POST"]
+
+
+@pytest.mark.parametrize("kind,fields,named", BAD_FOR_TYPE)
+def test_add_set_checks_the_set_against_the_tracking_type_before_writing(fake, kind, fields, named):
+    fake.set(RESOLVE, matched(_entry(tracking_type=kind)))
+    fake.set_queue("/workouts/w-1", [_stored_workout(), STORED])
+    out = _add(**fields)
+    assert "error" in out and kind in out["error"] and named in out["error"]
+    assert not [c for c in fake.calls if c[0] == "PUT"]
+
+
+@pytest.mark.parametrize("kind", SETS_BY_TYPE)
+def test_a_set_that_fits_its_tracking_type_is_written(fake, kind):
+    fake.set(RESOLVE, matched(_entry(tracking_type=kind)))
+    fake.set("/workouts", STORED)
+    assert _create([SETS_BY_TYPE[kind]])["success"] is True
+
+
+def test_bodyweight_reps_may_carry_a_weight(fake):
+    fake.set(RESOLVE, matched(_entry(tracking_type="reps")))
+    fake.set("/workouts", STORED)
+    assert _create([{"reps": 8, "weight_kg": 10}])["success"] is True
+
+
+def test_the_old_shape_is_not_checked_against_the_tracking_type(fake):
+    fake.set(RESOLVE, matched(_entry(tracking_type="duration")))
+    fake.set("/workouts", STORED)
+    assert _create([{"value": "80", "measurement": "kg"}])["success"] is True
+
+
+def test_an_exercise_without_tracking_type_is_left_to_the_backend(fake):
+    fake.set(RESOLVE, matched(_entry(tracking_type=None)))
+    fake.set("/workouts", STORED)
+    assert _create([{"weight_kg": 80}])["success"] is True
