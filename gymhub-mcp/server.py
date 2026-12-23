@@ -424,6 +424,9 @@ def suggest_recovery_protocol(reason: str = "") -> dict:
 
     Analiza últimos 3 entrenamientos (volumen + duración), sueño (7 días) y
     frecuencia cardíaca en reposo para detectar fatiga acumulada.
+
+    reason: lo que cuenta el usuario (lesión, mal sueño, agujetas, cansancio). Elige el foco
+    y los consejos devueltos (injury, sleep, soreness, fatigue); vacío o desconocido = general.
     """
     return read_tools.suggest_recovery_protocol({"reason": reason}, USER_ID, None)
 

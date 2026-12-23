@@ -63,9 +63,9 @@ def _keys_read(module: str, function: str) -> tuple[set, set]:
 
 TARGETS = _wrapper_targets()
 
-# Parameters a wrapper offers to the model that the tool never reads (see the xfail tests
-# below). They are excluded from the generic key check so the rest of that tool stays checked.
-DEAD_PARAMS = {"suggest_recovery_protocol": {"reason"}}
+# Parameters a wrapper offers to the model that the tool never reads. They would be excluded
+# from the generic key check; there are none right now and a new one needs a reason here.
+DEAD_PARAMS: dict[str, set] = {}
 
 
 def test_there_are_36_tools_28_read_and_8_write():
@@ -115,7 +115,6 @@ def test_generate_workout_plan_reads_duration_weeks():
     assert "duration_weeks" in _keys_read("read_tools", "generate_workout_plan")[0]
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: suggest_recovery_protocol ignores the reason the model passes")
 def test_suggest_recovery_protocol_reads_reason():
     assert "reason" in _keys_read("read_tools", "suggest_recovery_protocol")[0]
 
