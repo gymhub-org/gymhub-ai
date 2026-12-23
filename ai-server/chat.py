@@ -247,6 +247,13 @@ class ChatMessage(BaseModel):
     content: str
 
 
+# Size limits enforced by the backend (it answers 422 above them). Checked here first so
+# the user gets a clear message and nothing is counted or sent for an oversized input.
+MAX_MESSAGE_CHARS = 4000
+MAX_MEMORY_KEY_CHARS = 100
+MAX_MEMORY_VALUE_CHARS = 500
+
+
 class ChatRequest(BaseModel):
     message: str
 
@@ -445,12 +452,17 @@ async def save_memory_endpoint(
     user: AuthUser = Depends(get_current_user),
 ):
     try:
-        return await asyncio.to_thread(
-            backend_client.post, "/assistant/memory", user.token,
-            {"key": data["key"], "value": data["value"]},
-        )
+        key, value = data["key"], data["value"]
     except KeyError:
         raise HTTPException(status_code=400, detail="key y value son obligatorios")
+    if isinstance(key, str) and len(key) > MAX_MEMORY_KEY_CHARS:
+        raise HTTPException(status_code=422, detail=f"key supera los {MAX_MEMORY_KEY_CHARS} caracteres")
+    if isinstance(value, str) and len(value) > MAX_MEMORY_VALUE_CHARS:
+        raise HTTPException(status_code=422, detail=f"value supera los {MAX_MEMORY_VALUE_CHARS} caracteres")
+    try:
+        return await asyncio.to_thread(
+            backend_client.post, "/assistant/memory", user.token, {"key": key, "value": value},
+        )
     except httpx.HTTPStatusError as exc:
         raise HTTPException(status_code=exc.response.status_code, detail="Error al guardar memoria")
 
@@ -510,7 +522,11 @@ async def chat(
     user: AuthUser = Depends(get_current_user),
 ):
     if not request.message.strip():
-        raise HTTPException(status_code=400, detail="message no puede estar vacío")
+        raise HTTPException(status_code=422, detail="El mensaje no puede estar vacío")
+    if len(request.message) > MAX_MESSAGE_CHARS:
+        raise HTTPException(
+            status_code=422, detail=f"El mensaje supera los {MAX_MESSAGE_CHARS} caracteres"
+        )
 
     if not os.getenv("GEMINI_API_KEY"):
         raise HTTPException(status_code=503, detail="AI assistant not configured — set GEMINI_API_KEY")
@@ -537,6 +553,8 @@ async def chat(
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 429:
                 raise _limit_reached(limit)
+            if exc.response.status_code == 422:
+                raise HTTPException(status_code=422, detail="El mensaje no es válido")
             logger.warning("Failed to count chat message: %s", exc)
             raise HTTPException(status_code=503, detail=_COUNT_FAILED)
         except Exception as exc:

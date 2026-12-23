@@ -86,3 +86,50 @@ async def test_root_is_never_limited(async_client, test_user, fake_backend, stre
     fake_backend.is_root = True
     fake_backend.usage_count = 10_000
     assert (await _chat(async_client, test_user)).status_code == 200
+
+
+# --- message and memory size limits (the backend answers 422 above them) ---
+
+async def test_empty_message_is_422_and_nothing_is_called(async_client, test_user, fake_backend, streamed):
+    for text in ("", "   \n"):
+        resp = await _chat(async_client, test_user, text)
+        assert resp.status_code == 422
+    assert fake_backend.usage_count == 0 and fake_backend.history == [] and streamed == []
+
+
+async def test_message_of_4000_chars_is_accepted(async_client, test_user, fake_backend, streamed):
+    assert (await _chat(async_client, test_user, "a" * chat.MAX_MESSAGE_CHARS)).status_code == 200
+    assert chat.MAX_MESSAGE_CHARS == 4000
+
+
+async def test_message_of_4001_chars_is_422_and_not_counted(async_client, test_user, fake_backend, streamed):
+    resp = await _chat(async_client, test_user, "a" * (chat.MAX_MESSAGE_CHARS + 1))
+    assert resp.status_code == 422
+    assert "4000" in resp.json()["detail"]
+    assert fake_backend.usage_count == 0 and streamed == []
+
+
+async def test_backend_422_on_history_is_422_not_503(async_client, test_user, fake_backend, streamed):
+    fake_backend.history_post_status = 422
+    resp = await _chat(async_client, test_user)
+    assert resp.status_code == 422
+    assert streamed == []
+
+
+async def _save_memory(client, user, key, value):
+    return await client.post("/chat/memory", headers=user["headers"], json={"key": key, "value": value})
+
+
+async def test_memory_key_boundary(async_client, test_user, fake_backend):
+    assert (await _save_memory(async_client, test_user, "k" * chat.MAX_MEMORY_KEY_CHARS, "v")).status_code == 200
+    resp = await _save_memory(async_client, test_user, "k" * (chat.MAX_MEMORY_KEY_CHARS + 1), "v")
+    assert resp.status_code == 422
+    assert "100" in resp.json()["detail"]
+
+
+async def test_memory_value_boundary(async_client, test_user, fake_backend):
+    assert (await _save_memory(async_client, test_user, "k", "v" * chat.MAX_MEMORY_VALUE_CHARS)).status_code == 200
+    resp = await _save_memory(async_client, test_user, "k", "v" * (chat.MAX_MEMORY_VALUE_CHARS + 1))
+    assert resp.status_code == 422
+    assert "500" in resp.json()["detail"]
+    assert len(fake_backend.memories) == 1  # the oversized one never reached the backend

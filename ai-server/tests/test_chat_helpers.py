@@ -105,7 +105,7 @@ def test_load_recent_workouts_helper(fake_backend):
 @pytest.mark.asyncio
 async def test_chat_empty_message_rejected(async_client, test_user):
     resp = await async_client.post("/chat", headers=test_user["headers"], json={"message": "   "})
-    assert resp.status_code == 400
+    assert resp.status_code == 422
 
 
 @pytest.mark.asyncio
