@@ -107,13 +107,28 @@ def test_workout_detail_groups_sets_and_includes_health(fake):
             {"value": "75", "measurement": "kg", "is_completed": False,
              "exercise": {"name": "Press Banca"}},
         ],
-        "fitbit_data": {"calories": 400, "heart_rate_avg": 120, "distance_km": None},
+        "health_data": {
+            "id": "hd-1", "workout_id": "w-1", "health_log_id": "log-1",
+            "calories": 400, "heart_rate_avg": 120, "duration_ms": 3_600_000,
+            "distance_km": 0.0, "elevation_gain_m": 0.0, "activity_name": "Weights",
+            "azm_fat_burn": 0, "azm_cardio": 0, "azm_peak": 0, "has_gps": False,
+        },
     })
     out = read_tools.get_workout_detail({"workout_id": "w-1"}, "u", None)
     assert out["id"] == "w-1"
     assert out["duration_min"] == 60.0
     assert out["exercises"]["Press Banca"] == ["80 kg", "75 kg"]
     assert out["health"]["calories"] == 400
+
+
+def test_workout_detail_ignores_the_removed_fitbit_field(fake):
+    fake.set("/workouts/w-1", {
+        "id": "w-1", "title": "Pecho", "start_time": "2026-03-01T18:00:00",
+        "end_time": "2026-03-01T19:00:00", "exercise_sets": [],
+        "fitbit_data": {"calories": 400, "duration_ms": 3_600_000},
+    })
+    out = read_tools.get_workout_detail({"workout_id": "w-1"}, "u", None)
+    assert out["health"] is None
 
 
 def test_workout_detail_requires_id(fake):

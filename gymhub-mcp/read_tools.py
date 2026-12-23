@@ -54,8 +54,7 @@ def _find_exercise_by_name(exercise_name: str) -> tuple:
 
 def _duration_min_from_workout(w: dict):
     """Compute duration in minutes from a REST workout dict."""
-    # "fitbit_data" is the legacy backend field name (still returned); it holds provider-neutral health data.
-    health = w.get("fitbit_data") or {}
+    health = w.get("health_data") or {}
     dur_ms = health.get("duration_ms") or 0
     if dur_ms > 0:
         return round(dur_ms / 60_000, 1)
@@ -107,8 +106,7 @@ def get_workouts(args: dict, user_id: str, db) -> dict:
     workouts = data if isinstance(data, list) else []
     result = []
     for w in workouts[:limit]:
-        # "fitbit_data" is the legacy backend field name (still returned); it holds provider-neutral health data.
-        health = w.get("fitbit_data") or {}
+        health = w.get("health_data") or {}
         health_dict = None
         if any(health.get(k) for k in ("calories", "heart_rate_avg", "duration_ms", "distance_km")):
             health_dict = {
@@ -765,8 +763,7 @@ def get_workout_detail(args: dict, user_id: str, db) -> dict:
     w = backend_client.get(f"/workouts/{quote(workout_id, safe='')}")
     if backend_client.is_error(w):
         return w
-    # "fitbit_data" is the legacy backend field name (still returned); it holds provider-neutral health data.
-    health = w.get("fitbit_data") or {}
+    health = w.get("health_data") or {}
     health_dict = None
     if any(health.get(k) for k in ("calories", "heart_rate_avg", "duration_ms", "distance_km")):
         health_dict = {k: health.get(k) for k in

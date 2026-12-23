@@ -20,7 +20,7 @@ def _workout(id_="w-1", title="Pecho", start="2026-06-21T18:00:00", end="2026-06
     return {
         "id": id_, "title": title, "start_time": start, "end_time": end,
         "exercise_sets": sets or [],
-        "fitbit_data": health,
+        "health_data": health,
     }
 
 
@@ -52,7 +52,12 @@ def test_get_workouts_groups_sets(fake):
 
 
 def test_get_workouts_duration_from_health(fake):
-    health = {"duration_ms": 3_600_000, "calories": 500, "heart_rate_avg": 140}
+    health = {
+        "id": "hd-1", "workout_id": "w-1", "health_log_id": "log-1",
+        "duration_ms": 3_600_000, "calories": 500, "heart_rate_avg": 140,
+        "distance_km": 0.0, "elevation_gain_m": 0.0, "activity_name": "Weights",
+        "azm_fat_burn": 0, "azm_cardio": 0, "azm_peak": 0, "has_gps": False,
+    }
     fake.set("/workouts", [_workout(health=health)])
     out = read_tools.get_workouts({}, "u", None)
     assert out["workouts"][0]["duration_min"] == 60.0
