@@ -12,12 +12,12 @@ Date: 2026-12-23. The report below is the read-only audit as it was written; it 
 - [x] **H2** `server.py`: 36 tools (28 read + 8 write, `get_memories` counted as read), each wrapper forwards to the function of the same name with exactly its parameters as dict keys (compared with the keys the tool reads, read from its source), `USER_ID`/`TOKEN` come from the environment, and every wrapper runs end to end against the contract-checked fake.
 - [x] **H3** `_generate`: text answer, tool round-trip (result fed back), history order, MCP env without secrets, iteration cap and no-tools fallback (and its failure), Gemini error at the first chunk and mid-stream, exception group unwrapping, `CancelledError`, client disconnect before and during the stream, `function_call.args is None` (fixed, own commit).
 
-### Real bugs found and left open (strict xfail, not small and obvious)
+### Bugs found by the contract and `server.py` tests, fixed in this PR (one commit each)
 
-1. `generate_workout_plan(duration_weeks)`: the wrapper offers it to the model, the tool never reads it (`tests/test_server.py`).
-2. `suggest_recovery_protocol(reason)`: same, the reason is ignored (`tests/test_server.py`).
-3. `_generate`: a model turn with no text and no function call is saved as an empty assistant message; the user gets neither an answer nor an error (`ai-server/tests/test_chat_generate.py`).
-4. `_generate`: a tool call that raises aborts the whole answer; the error should go back to the model as a function response (same file).
+1. `generate_workout_plan(duration_weeks)` was ignored. Now validated (whole number 1-52, default 4; otherwise an error dict, no backend calls) and returned in the result. Tests: `test_plan_reflects_the_requested_weeks`, `test_plan_accepts_weeks_sent_as_a_numeric_string`, `test_plan_defaults_to_four_weeks`, `test_plan_rejects_weeks_out_of_range_without_calling_the_backend` (0, -1, 53, 1000, "abc", None, 2.5).
+2. `suggest_recovery_protocol(reason)` was ignored. It now picks a `focus` (injury, sleep, soreness, fatigue, general) and `advice`; the measured signals do not change. Tests: `test_recovery_reason_picks_the_focus`, `test_different_reasons_give_different_advice`, `test_an_empty_or_unknown_reason_gets_general_advice`, `test_the_reason_does_not_change_the_measured_signals`.
+3. `_generate` saved an empty assistant message for an empty model turn. It now runs the no-tools fallback and, if that is empty, sends the usual Spanish error event; nothing empty is stored. Tests: `test_an_empty_model_turn_is_not_saved_and_the_user_gets_an_error`, `test_an_empty_model_turn_falls_back_to_a_no_tools_answer`, `test_a_turn_with_only_whitespace_is_empty_too`.
+4. `_generate` aborted the stream when a tool raised. The exception is logged and returned to the model as a structured error function response; the loop and its cap go on, cancellation still propagates. Tests: `test_a_failing_tool_call_goes_back_to_the_model`, `test_a_failing_tool_is_logged_and_the_loop_cap_still_applies`, `test_cancellation_inside_a_tool_call_is_not_swallowed`.
 
 ### Still open
 
