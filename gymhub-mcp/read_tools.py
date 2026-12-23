@@ -273,12 +273,26 @@ def get_muscle_balance(args: dict, user_id: str, db) -> dict:
     return {"balance": balance, "totals_by_muscle": totals_by_muscle}
 
 
+def _period_bounds(start_date: str, end_date: str) -> tuple[str, str] | dict:
+    """ISO bounds (end exclusive) of an inclusive YYYY-MM-DD range, or an error envelope."""
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d")
+        end = datetime.strptime(end_date, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return {"error": "start_date and end_date must be valid dates in YYYY-MM-DD format"}
+    if end < start:
+        return {"error": "end_date must not be before start_date"}
+    return start.isoformat(), (end + timedelta(days=1)).isoformat()
+
+
 def get_workout_count_in_period(args: dict, user_id: str, db) -> dict:
     """Count workouts between two dates (inclusive). Dates as YYYY-MM-DD."""
-    start_date: str = args["start_date"]
-    end_date: str = args["end_date"]
-    start_iso = datetime.strptime(start_date, "%Y-%m-%d").isoformat()
-    end_iso = (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)).isoformat()
+    start_date: str = args.get("start_date", "")
+    end_date: str = args.get("end_date", "")
+    period = _period_bounds(start_date, end_date)
+    if isinstance(period, dict):
+        return period
+    start_iso, end_iso = period
     data = backend_client.get("/workouts", {"start_date": start_iso, "end_date": end_iso})
     if backend_client.is_error(data):
         return data
@@ -288,10 +302,12 @@ def get_workout_count_in_period(args: dict, user_id: str, db) -> dict:
 
 def get_workouts_in_period(args: dict, user_id: str, db) -> list:
     """Return workouts with full exercise detail between two dates (inclusive)."""
-    start_date: str = args["start_date"]
-    end_date: str = args["end_date"]
-    start_iso = datetime.strptime(start_date, "%Y-%m-%d").isoformat()
-    end_iso = (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)).isoformat()
+    start_date: str = args.get("start_date", "")
+    end_date: str = args.get("end_date", "")
+    period = _period_bounds(start_date, end_date)
+    if isinstance(period, dict):
+        return period
+    start_iso, end_iso = period
     data = backend_client.get("/workouts", {"start_date": start_iso, "end_date": end_iso})
     if backend_client.is_error(data):
         return data

@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 import read_tools
 import write_tools
 
@@ -500,3 +502,26 @@ def test_delete_weight_log_not_found(fake):
     fake.set("/weight/", [])
     out = write_tools.delete_weight_log({"date": "2026-06-10"}, "token")
     assert out["ok"] is False
+
+
+# ---------------------------------------------------------------------------
+# Invalid arguments return an error envelope instead of raising
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tool", ["get_workout_count_in_period", "get_workouts_in_period"])
+@pytest.mark.parametrize("start,end", [
+    ("2026-13-40", "2026-06-30"),
+    ("21/06/2026", "2026-06-30"),
+    ("2026-06-01", "not a date"),
+    ("2026-06-30", "2026-06-01"),  # end before start
+])
+def test_period_tools_reject_bad_dates(fake, tool, start, end):
+    out = getattr(read_tools, tool)({"start_date": start, "end_date": end}, "u", None)
+    assert "error" in out
+    assert fake.calls == []
+
+
+def test_log_weight_rejects_a_non_numeric_weight(fake):
+    out = write_tools.log_weight({"date": "2026-06-21", "weight_kg": "abc"}, "token")
+    assert "error" in out
+    assert fake.calls == []
