@@ -361,6 +361,18 @@
             "description": "Name of the exercise (e.g., 'Press Banca')",
             "title": "Name",
             "type": "string"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
           }
         },
         "required": [
@@ -444,6 +456,18 @@
             ],
             "description": "Stable identifier, never shown",
             "title": "Slug"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
           }
         },
         "required": [
@@ -2361,7 +2385,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "3f39ea9f7f54e00efa3feb575d2df992507feb25"
+    "x-gymhub-backend-commit": "d37e39ff6b8e8c0c2e98beb847b3454bf40284ed"
   },
   "openapi": "3.1.0",
   "paths": {
