@@ -65,7 +65,7 @@ TARGETS = _wrapper_targets()
 
 # Parameters a wrapper offers to the model that the tool never reads (see the xfail tests
 # below). They are excluded from the generic key check so the rest of that tool stays checked.
-DEAD_PARAMS = {"generate_workout_plan": {"duration_weeks"}, "suggest_recovery_protocol": {"reason"}}
+DEAD_PARAMS = {"suggest_recovery_protocol": {"reason"}}
 
 
 def test_there_are_36_tools_28_read_and_8_write():
@@ -111,8 +111,6 @@ def test_wrapper_sends_the_keys_the_tool_reads(name, monkeypatch):
     assert seen["second"] == ("tok-42" if module == "write_tools" else "u-42")
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: generate_workout_plan ignores duration_weeks, the plan "
-                   "has the same length whatever the model asks for")
 def test_generate_workout_plan_reads_duration_weeks():
     assert "duration_weeks" in _keys_read("read_tools", "generate_workout_plan")[0]
 

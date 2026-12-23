@@ -439,6 +439,9 @@ def generate_workout_plan(
 
     Consulta ejercicios disponibles por grupo muscular, PRs del usuario y
     equilibrio muscular. Devuelve datos estructurados para que el LLM construya el plan.
+
+    duration_weeks: duración del plan en semanas, entero entre 1 y 52. Se devuelve en el
+    resultado para que el plan tenga exactamente esa duración.
     """
     return read_tools.generate_workout_plan(
         {

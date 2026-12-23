@@ -525,3 +525,31 @@ def test_log_weight_rejects_a_non_numeric_weight(fake):
     out = write_tools.log_weight({"date": "2026-06-21", "weight_kg": "abc"}, "token")
     assert "error" in out
     assert fake.calls == []
+
+
+# --------------------------------------------------------------------------
+# generate_workout_plan: duration_weeks (1-52)
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("weeks", [1, 4, 52])
+def test_plan_reflects_the_requested_weeks(fake, weeks):
+    out = read_tools.generate_workout_plan(
+        {"duration_weeks": weeks, "focus_muscle_groups": ["pecho"], "goal": "fuerza"}, "u", None)
+    assert out["duration_weeks"] == weeks
+
+
+def test_plan_accepts_weeks_sent_as_a_numeric_string(fake):
+    out = read_tools.generate_workout_plan({"duration_weeks": "8", "focus_muscle_groups": []}, "u", None)
+    assert out["duration_weeks"] == 8
+
+
+def test_plan_defaults_to_four_weeks(fake):
+    assert read_tools.generate_workout_plan({"focus_muscle_groups": []}, "u", None)["duration_weeks"] == 4
+
+
+@pytest.mark.parametrize("weeks", [0, -1, 53, 1000, "abc", None, 2.5])
+def test_plan_rejects_weeks_out_of_range_without_calling_the_backend(fake, weeks):
+    out = read_tools.generate_workout_plan({"duration_weeks": weeks, "focus_muscle_groups": ["pecho"]}, "u", None)
+    assert "error" in out and "duration_weeks" in out["error"]
+    assert fake.calls == []

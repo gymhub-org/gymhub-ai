@@ -593,8 +593,28 @@ def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
     }
 
 
+MIN_PLAN_WEEKS, MAX_PLAN_WEEKS, DEFAULT_PLAN_WEEKS = 1, 52, 4
+
+
+def _plan_weeks(value) -> int | None:
+    """``duration_weeks`` as an int in [1, 52], or None when it is missing, fractional or out of range."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not number.is_integer() or not MIN_PLAN_WEEKS <= number <= MAX_PLAN_WEEKS:
+        return None
+    return int(number)
+
+
 def generate_workout_plan(args: dict, user_id: str, db) -> dict:
-    """Gather data for LLM to build a personalized workout plan."""
+    """Gather data for LLM to build a personalized workout plan of ``duration_weeks`` (1-52, default 4)."""
+    weeks = _plan_weeks(args.get("duration_weeks", DEFAULT_PLAN_WEEKS))
+    if weeks is None:
+        return {"error": f"duration_weeks must be a whole number of weeks between "
+                         f"{MIN_PLAN_WEEKS} and {MAX_PLAN_WEEKS}"}
     focus_groups: list = args.get("focus_muscle_groups", [])
     goal: str = args.get("goal", "")
     intensity_level: str = args.get("intensity_level", "moderate")
@@ -636,6 +656,7 @@ def generate_workout_plan(args: dict, user_id: str, db) -> dict:
         muscle_balance[m] = round(muscle_balance.get(m, 0.0) + vol, 1)
 
     return {
+        "duration_weeks": weeks,
         "focus_muscle_groups": focus_groups,
         "goal": goal,
         "intensity_level": intensity_level,
