@@ -34,6 +34,21 @@
             "title": "Prev Pr Count",
             "type": "integer"
           },
+          "prev_total_reps": {
+            "default": 0,
+            "title": "Prev Total Reps",
+            "type": "integer"
+          },
+          "prev_total_sets": {
+            "default": 0,
+            "title": "Prev Total Sets",
+            "type": "integer"
+          },
+          "prev_total_time_s": {
+            "default": 0.0,
+            "title": "Prev Total Time S",
+            "type": "number"
+          },
           "prev_total_volume_kg": {
             "title": "Prev Total Volume Kg",
             "type": "number"
@@ -41,6 +56,21 @@
           "prev_workout_count": {
             "title": "Prev Workout Count",
             "type": "integer"
+          },
+          "total_reps": {
+            "default": 0,
+            "title": "Total Reps",
+            "type": "integer"
+          },
+          "total_sets": {
+            "default": 0,
+            "title": "Total Sets",
+            "type": "integer"
+          },
+          "total_time_s": {
+            "default": 0.0,
+            "title": "Total Time S",
+            "type": "number"
           },
           "total_volume_kg": {
             "title": "Total Volume Kg",
@@ -331,6 +361,18 @@
             "description": "Name of the exercise (e.g., 'Press Banca')",
             "title": "Name",
             "type": "string"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
           }
         },
         "required": [
@@ -414,6 +456,18 @@
             ],
             "description": "Stable identifier, never shown",
             "title": "Slug"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
           }
         },
         "required": [
@@ -776,8 +830,30 @@
         "type": "object"
       },
       "ExerciseSet": {
-        "description": "Schema for returning exercise set details.",
+        "description": "Schema for returning exercise set details: the set-model fields and the legacy pair.",
         "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
           "exercise": {
             "anyOf": [
               {
@@ -806,28 +882,90 @@
             "type": "boolean"
           },
           "measurement": {
-            "description": "Unit of measurement (e.g., 'kg', 'rep', 's')",
+            "description": "Legacy: unit of the value",
             "title": "Measurement",
             "type": "string"
           },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          },
+          "set_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Order of the set inside that exercise in the workout",
+            "title": "Set Number"
+          },
           "value": {
-            "description": "Recorded value for the set (e.g., '45-40', '10')",
+            "description": "Legacy: recorded value",
             "title": "Value",
             "type": "string"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
           }
         },
         "required": [
           "exercise_id",
+          "id",
           "value",
-          "measurement",
-          "id"
+          "measurement"
         ],
         "title": "ExerciseSet",
         "type": "object"
       },
       "ExerciseSetCreate": {
-        "description": "Schema for creating a new exercise set.",
+        "description": "A set to store. Send **either** the set-model fields (which of them depends on the\nexercise's tracking type) **or** the legacy ``value`` + ``measurement`` pair, never both.",
         "properties": {
+          "distance_m": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distance in metres",
+            "title": "Distance M"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Time in seconds",
+            "title": "Duration S"
+          },
           "exercise_id": {
             "description": "ID of the exercise performed in this set",
             "title": "Exercise Id",
@@ -840,20 +978,60 @@
             "type": "boolean"
           },
           "measurement": {
-            "description": "Unit of measurement (e.g., 'kg', 'rep', 's')",
-            "title": "Measurement",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy: unit of the value (e.g. 'kg', 'reps', 's')",
+            "title": "Measurement"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Repetitions",
+            "title": "Reps"
           },
           "value": {
-            "description": "Recorded value for the set (e.g., '45-40', '10')",
-            "title": "Value",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy: recorded value (e.g. '45-40', '10')",
+            "title": "Value"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Load in kg",
+            "title": "Weight Kg"
           }
         },
         "required": [
-          "exercise_id",
-          "value",
-          "measurement"
+          "exercise_id"
         ],
         "title": "ExerciseSetCreate",
         "type": "object"
@@ -1275,6 +1453,11 @@
             "title": "Measurement",
             "type": "string"
           },
+          "metric": {
+            "default": "weight_kg",
+            "title": "Metric",
+            "type": "string"
+          },
           "muscle_name": {
             "title": "Muscle Name",
             "type": "string"
@@ -1318,6 +1501,11 @@
           "muscle": {
             "title": "Muscle",
             "type": "string"
+          },
+          "sets": {
+            "default": 0,
+            "title": "Sets",
+            "type": "integer"
           },
           "volume": {
             "title": "Volume",
@@ -1893,6 +2081,11 @@
           "volume": {
             "title": "Volume",
             "type": "number"
+          },
+          "volume_kind": {
+            "default": "legacy",
+            "title": "Volume Kind",
+            "type": "string"
           }
         },
         "required": [
@@ -1988,8 +2181,20 @@
             "title": "Date",
             "type": "string"
           },
+          "metric": {
+            "default": "weight_kg",
+            "description": "Set field the value comes from (weight_kg, reps, duration_s)",
+            "title": "Metric",
+            "type": "string"
+          },
+          "unit": {
+            "default": "kg",
+            "description": "Unit of the value: kg, reps or s",
+            "title": "Unit",
+            "type": "string"
+          },
           "value": {
-            "description": "Maximum weight value recorded for that day/period",
+            "description": "Maximum value recorded for that day/period",
             "title": "Value",
             "type": "number"
           }
@@ -2180,13 +2385,13 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "14339d3fd3670b43521af41d2a2dbfc3c4193cdd"
+    "x-gymhub-backend-commit": "d37e39ff6b8e8c0c2e98beb847b3454bf40284ed"
   },
   "openapi": "3.1.0",
   "paths": {
     "/analytics/exercise-history/{exercise_id}": {
       "get": {
-        "description": "Historical sets for a specific exercise.",
+        "description": "Historical sets for a specific exercise, with the set-model fields and charted metric.",
         "operationId": "get_exercise_history_analytics_exercise_history__exercise_id__get",
         "parameters": [
           {
@@ -2345,7 +2550,7 @@
     },
     "/analytics/muscle-balance": {
       "get": {
-        "description": "Volume (kg) per muscle group per ISO week \u2014 for stacked bar chart.",
+        "description": "Volume (kg) and completed sets per strength muscle per ISO week.\n\nCardio muscles are left out: their work is time and distance, not strength load.",
         "operationId": "get_muscle_balance_analytics_muscle_balance_get",
         "parameters": [
           {
@@ -2512,7 +2717,7 @@
     },
     "/analytics/volume-trend": {
       "get": {
-        "description": "Total exercise volume (kg) per session, sorted chronologically.",
+        "description": "Total exercise volume (kg) per session date, sorted chronologically.\n\nWeighted sets with repetitions contribute reps x weight (``volume_kind`` \"load\");\na date with only legacy rows keeps the historical estimate (\"legacy\").",
         "operationId": "get_volume_trend_analytics_volume_trend_get",
         "parameters": [
           {
@@ -2569,7 +2774,7 @@
     },
     "/analytics/weight-progress": {
       "get": {
-        "description": "Time series of maximum weight lifted per day for a specific exercise.",
+        "description": "Time series of the best value per day for an exercise, in its tracking type's unit.",
         "operationId": "get_weight_progress_analytics_weight_progress_get",
         "parameters": [
           {

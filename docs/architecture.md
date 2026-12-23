@@ -36,6 +36,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 - **`read_tools.py`** — the read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access).
 - **`backend_client.py`** — HTTP client for the backend. Health sync errors (`detail.code` `GOOGLE_HEALTH_*`) are translated into `{error, code, message}`; `reconnect_required: true` is added when the user must reconnect Google Health. Health data comes from the provider-neutral routes `/health/{daily,sleep,sync,sync-status}` and `/workouts/{id}/sync-health`.
 - **`exercise_resolution.py`** — `resolve_exercise(name)`: asks the backend (`GET /exercises/resolve`) which exercise a name means (exact, Spanish or English; no substring matching). Returns the one match, or an error dict for an ambiguous name (with its candidates), an unknown one or a backend failure; every tool that takes an exercise name returns that dict as is and writes nothing.
+- **`set_fields.py`** — set-model helpers shared by the tools: build a set payload from `reps` / `weight_kg` / `duration_s` / `distance_m` (or the legacy pair), label it, and re-send stored sets losslessly. `resolve_exercise` returns the exercise's `tracking_type` (exposed by the backend since `d37e39f`); `check_for_type` rejects a set that does not fit it before anything is written (legacy pairs and unknown types are left to the backend, which validates too).
 - **`write_tools.py`** — the write tools (create/update workouts, sync cardio to Calendar, log weight, save/recall memory); all call the backend REST API via `backend_client`.
 
 | Tool | Type | Description |
@@ -44,7 +45,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_exercise_prs` | read | All-time personal records per exercise |
 | `get_analytics_summary` | read | KPI comparison: current vs previous period |
 | `get_exercise_frequency` | read | Most-trained exercises by session count |
-| `get_exercise_history` | read | Time-series of sets for one exercise |
+| `get_exercise_history` | read | Time-series of sets for one exercise: one row per set (`set_number`, `reps`, `weight_kg`, `duration_s`, `distance_m`; legacy rows `value` + `measurement`) plus the exercise's `metric` / `unit` |
 | `get_weight_progress` | read | Daily max weight trend for one exercise |
 | `get_daily_health` | read | Daily activity from Google Health (steps, calories, AZM) |
 | `get_pending_cardio` | read | Cardio workouts not yet uploaded to Google Calendar (preview) |
@@ -68,8 +69,8 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `suggest_recovery_protocol` | read | Recovery signals from workouts, sleep, HR |
 | `generate_workout_plan` | read | Data bundle for LLM to build a custom plan |
 | `get_overtraining_risk_assessment` | read | Risk level from volume, HR, sleep, mood trends |
-| `create_workout` | write | Create workout with exercises and sets |
-| `add_set_to_workout` | write | Append a set to an existing workout |
+| `create_workout` | write | Create workout with exercises and sets (one set = one row of set-model fields; legacy `value` + `measurement` still accepted) |
+| `add_set_to_workout` | write | Append a set (set-model fields or legacy pair) to an existing workout; stored sets are re-sent without losing reps or distance |
 | `sync_pending_cardio` | write | Upload pending cardio workouts to Google Calendar |
 | `sync_health_to_workout` | write | Associate Google Health data with a specific workout |
 | `save_memory` | write | Save a memory fact about the user |

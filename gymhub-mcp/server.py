@@ -69,7 +69,10 @@ def get_exercise_frequency(days: int = 90, muscle_name: Optional[str] = None) ->
 def get_exercise_history(exercise_name: str, days: int = 90) -> dict:
     """Serie temporal de todos los sets de un ejercicio concreto, agrupados por sesión.
 
-    Devuelve cada sesión con su fecha y lista de sets (valor y unidad).
+    Devuelve cada sesión con su fecha y sus series ordenadas (set_number), una por fila, con los campos
+    que tenga cada una: reps, weight_kg (kg), duration_s (segundos) y/o distance_m (metros). Las series
+    antiguas sin esos campos traen value + measurement. También devuelve metric y unit: la medida que
+    resume el ejercicio (p. ej. weight_kg/kg, reps/reps, duration_s/s).
     El nombre debe ser exacto (español o inglés). Si es ambiguo devuelve los candidatos; si no existe, un error: usa list_exercises.
     """
     return read_tools.get_exercise_history(
@@ -266,7 +269,18 @@ def create_workout(
     se devuelven los candidatos y no se crea nada: pregunta al usuario cuál es.
     El workout se sincroniza con Google Calendar automáticamente tras la creación.
 
-    exercises: lista de objetos con {exercise_name, sets: [{value, measurement}]}
+    exercises: lista de {exercise_name, sets: [...]}. Cada elemento de sets es UNA serie con
+    estos campos, según el tipo de seguimiento del ejercicio (el backend lo valida y, si la
+    serie no encaja, devuelve el error indicando qué falta o sobra):
+      - weight_reps (press, sentadilla...): {reps, weight_kg}
+      - reps (dominadas, flexiones...): {reps}; weight_kg opcional si lleva lastre
+      - duration (plancha...): {duration_s}
+      - weight_duration (peso mantenido): {weight_kg, duration_s}
+      - cardio: {duration_s} y/o {distance_m}, al menos uno
+    Unidades: reps = repeticiones (entero), weight_kg = kilos, duration_s = SEGUNDOS
+    (30 min = 1800), distance_m = METROS (5 km = 5000). Una fila por serie: tres series
+    iguales son tres elementos. Formato antiguo aún válido: {value, measurement}; no lo mezcles
+    con los campos nuevos en una misma serie.
     start_time / end_time: formato ISO 8601, e.g. '2025-03-15T18:30:00'
     """
     return write_tools.create_workout(
@@ -284,21 +298,38 @@ def create_workout(
 def add_set_to_workout(
     workout_id: str,
     exercise_name: str,
-    value: str,
-    measurement: str,
+    reps: Optional[int] = None,
+    weight_kg: Optional[float] = None,
+    duration_s: Optional[float] = None,
+    distance_m: Optional[float] = None,
+    value: Optional[str] = None,
+    measurement: Optional[str] = None,
 ) -> dict:
-    """Añade un set a un workout existente sin eliminar los sets actuales.
+    """Añade UNA serie a un workout existente sin eliminar las series actuales.
 
-    Lee el workout del backend, añade el nuevo set al final y envía el PUT al backend.
+    Lee el workout del backend, añade la nueva serie al final y envía el PUT al backend.
     El backend re-sincroniza Calendar y los datos de salud automáticamente.
 
-    value: e.g. '80' o '80-70' (rango de peso)
-    measurement: 'kg', 'rep', 's', 'min'
+    Campos de la serie según el tipo de seguimiento del ejercicio (el backend lo valida y, si
+    no encaja, devuelve el error indicando qué falta o sobra):
+      - weight_reps (press, sentadilla...): reps y weight_kg
+      - reps (dominadas, flexiones...): reps; weight_kg opcional si lleva lastre
+      - duration (plancha...): duration_s
+      - weight_duration (peso mantenido): weight_kg y duration_s
+      - cardio: duration_s y/o distance_m, al menos uno
+    Unidades: reps = repeticiones (entero), weight_kg = kilos, duration_s = SEGUNDOS
+    (30 min = 1800), distance_m = METROS (5 km = 5000).
+    Formato antiguo aún válido: value ('80') + measurement ('kg', 'reps', 's', 'min'); no lo
+    mezcles con los campos nuevos.
     """
     return write_tools.add_set_to_workout(
         {
             "workout_id": workout_id,
             "exercise_name": exercise_name,
+            "reps": reps,
+            "weight_kg": weight_kg,
+            "duration_s": duration_s,
+            "distance_m": distance_m,
             "value": value,
             "measurement": measurement,
         },

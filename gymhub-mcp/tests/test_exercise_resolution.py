@@ -101,7 +101,7 @@ def test_history_uses_the_matched_id_and_reports_the_name_in_the_user_language(f
     fake.set(RESOLVE, matched(BENCH))
     fake.set("/analytics/exercise-history/ex-1", [])
     out = read_tools.get_exercise_history({"exercise_name": "Bench Press"}, "u", None)
-    assert out == {"exercise": "Bench Press", "history": []}
+    assert out == {"exercise": "Bench Press", "metric": None, "unit": None, "history": []}
 
 
 def test_the_stored_name_is_reported_when_there_is_no_display_name(fake):
@@ -190,3 +190,15 @@ def test_request_exercise_does_not_create_a_request_when_the_catalog_cannot_be_c
     out = _request(fake)
     assert out["ok"] is False
     assert fake.calls_for("/exercise-requests", "POST") == []
+
+
+def test_a_match_carries_the_tracking_type_of_the_exercise():
+    from unittest import mock
+
+    import backend_client
+    import exercise_resolution
+
+    answer = matched({**entry("ex-1", "Plancha"), "tracking_type": "duration"})
+    with mock.patch.object(backend_client, "get", return_value=answer):
+        assert exercise_resolution.resolve_exercise("Plancha")["exercise"] == {
+            "id": "ex-1", "name": "Plancha", "tracking_type": "duration"}
