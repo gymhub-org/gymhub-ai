@@ -138,7 +138,7 @@ def get_exercise_prs(args: dict, user_id: str, db) -> dict:
     items = data if isinstance(data, list) else []
     if exercise_name:
         n = exercise_name.lower()
-        items = [p for p in items if n in str(p).lower()]
+        items = [p for p in items if n in str(p.get("exercise_name", "")).lower()]
     return {"prs": items}
 
 
@@ -162,7 +162,7 @@ def get_exercise_frequency(args: dict, user_id: str, db) -> dict:
     items = data if isinstance(data, list) else []
     if muscle_name:
         m = muscle_name.lower()
-        items = [e for e in items if m in str(e).lower()]
+        items = [e for e in items if m in str(e.get("muscle_name", "")).lower()]
     return {"exercises": items}
 
 
