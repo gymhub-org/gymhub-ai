@@ -4,7 +4,6 @@ import logging
 import os
 import sys
 import weakref
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -19,6 +18,20 @@ from pydantic import BaseModel
 
 import backend_client
 from auth import AuthUser, get_current_user
+from chat_context import (
+    get_usage as _get_usage,
+    load_history as _load_history,
+    load_locale as _load_locale,
+    load_memories as _load_memories,
+    load_recent_workouts as _load_recent_workouts,
+    save_msg as _save_msg,
+)
+from chat_prompt import system_prompt as _system_prompt
+from mcp_bridge import (
+    build_mcp_env as _build_mcp_env,
+    json_schema_to_genai as _json_schema_to_genai,  # noqa: F401  (kept importable from chat)
+    mcp_to_genai_tools as _mcp_to_genai_tools,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -56,62 +69,8 @@ def _unwrap_exc(exc: BaseException) -> str:
 
 
 # ---------------------------------------------------------------------------
-# MCP → Gemini tool conversion
+# Rate limit: recording the user's message
 # ---------------------------------------------------------------------------
-
-_JSON_TYPE_MAP = {
-    "string": "STRING", "integer": "INTEGER", "number": "NUMBER",
-    "boolean": "BOOLEAN", "array": "ARRAY", "object": "OBJECT",
-}
-
-
-def _json_schema_to_genai(schema: dict) -> genai_types.Schema:
-    t = _JSON_TYPE_MAP.get(schema.get("type", "string"), "STRING")
-    kwargs: dict = {"type": t}
-    if "description" in schema:
-        kwargs["description"] = schema["description"]
-    if t == "OBJECT" and "properties" in schema:
-        kwargs["properties"] = {k: _json_schema_to_genai(v) for k, v in schema["properties"].items()}
-        if "required" in schema:
-            kwargs["required"] = schema["required"]
-    if t == "ARRAY" and "items" in schema:
-        kwargs["items"] = _json_schema_to_genai(schema["items"])
-    return genai_types.Schema(**kwargs)
-
-
-def _mcp_to_genai_tools(mcp_tools: list) -> list[genai_types.Tool]:
-    declarations = []
-    for t in mcp_tools:
-        schema = t.inputSchema or {}
-        declarations.append(genai_types.FunctionDeclaration(
-            name=t.name,
-            description=t.description or t.name,
-            parameters=_json_schema_to_genai(schema) if schema.get("properties") else None,
-        ))
-    return [genai_types.Tool(function_declarations=declarations)] if declarations else []
-
-
-# ---------------------------------------------------------------------------
-# Backend data access (sync httpx, called via asyncio.to_thread)
-#
-# The AI server never reads or writes the database directly: chat history,
-# memory, usage and workout data all go through the backend REST API.
-# ---------------------------------------------------------------------------
-
-def _load_history(token: str) -> list[dict]:
-    try:
-        return backend_client.get("/assistant/history", token) or []
-    except Exception as exc:
-        logger.warning("Failed to load chat history: %s", exc)
-        return []
-
-
-def _save_msg(token: str, role: str, content: str) -> None:
-    try:
-        backend_client.post("/assistant/history", token, json={"role": role, "content": content})
-    except Exception as exc:
-        logger.warning("Failed to save chat message: %s", exc)
-
 
 def _record_user_message(token: str, message: str) -> None:
     """Persist the user's message; the backend counts it towards the rate limit.
@@ -136,136 +95,6 @@ def _lock_for(user_id: str) -> asyncio.Lock:
     return lock
 
 
-def _get_usage(token: str) -> dict | None:
-    """Read the user's rate-limit usage from the backend.
-
-    Returns None when the backend cannot be reached so callers that enforce the
-    limit can fail closed (503) instead of silently letting the request through.
-    """
-    try:
-        return backend_client.get("/assistant/usage", token) or {}
-    except Exception as exc:
-        logger.warning("Failed to read chat usage: %s", exc)
-        return None
-
-
-def _load_memories(token: str) -> list[dict]:
-    try:
-        return backend_client.get("/assistant/memory", token) or []
-    except Exception as exc:
-        logger.warning("Failed to load memories: %s", exc)
-        return []
-
-
-SUPPORTED_LOCALES = {"es": "español", "en": "English"}
-
-
-def _load_locale(token: str) -> str | None:
-    """The user's profile language (``es`` or ``en``), or ``None`` when unset, unsupported or unreadable."""
-    try:
-        locale = (backend_client.get("/auth/me", token) or {}).get("locale")
-    except Exception as exc:
-        logger.warning("Failed to load the profile locale: %s", exc)
-        return None
-    return locale if isinstance(locale, str) and locale in SUPPORTED_LOCALES else None
-
-
-def _load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict]:
-    """Load recent workouts (via backend) for context inclusion in the system prompt."""
-    cutoff = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)).isoformat()
-    try:
-        workouts = backend_client.get("/workouts", token, params={"start_date": cutoff}) or []
-    except Exception as exc:
-        logger.warning("Failed to load recent workouts: %s", exc)
-        return []
-
-    result = []
-    for w in workouts[:limit]:
-        exercises: dict = {}
-        for s in w.get("exercise_sets", []):
-            ex = s.get("exercise") or {}
-            ex_name = ex.get("name", "Unknown")
-            label = f"{s.get('value', '')} {s.get('measurement', '')}".strip()
-            exercises.setdefault(ex_name, []).append(label)
-        start = w.get("start_time", "")
-        result.append({
-            "date": start[:10] if start else "",
-            "title": w.get("title", ""),
-            "exercises": exercises,
-        })
-    return result
-
-
-# ---------------------------------------------------------------------------
-# System prompt
-# ---------------------------------------------------------------------------
-
-def _system_prompt(
-    name: str,
-    memories: list[dict] | None = None,
-    recent_workouts: list[dict] | None = None,
-    locale: str | None = None,
-) -> str:
-    today = datetime.now(timezone.utc).strftime("%A, %d de %B de %Y")
-    memory_text = ""
-    if memories:
-        # Skip malformed memories: one bad row must not abort the whole stream.
-        lines = "\n".join(
-            f"- {m['key']}: {m['value']}" for m in memories if m.get("key") and m.get("value")
-        )
-        if lines:
-            memory_text = f"\n\nInformación recordada sobre {name}:\n{lines}"
-
-    workouts_text = ""
-    if recent_workouts:
-        workout_lines = []
-        for w in recent_workouts:
-            ex_str = ", ".join(f"{name} ({', '.join(sets)})" for name, sets in w['exercises'].items())
-            workout_lines.append(f"- {w['date']}: {w['title']} ({ex_str})")
-        if workout_lines:
-            workouts_text = "\n\nÚltimos entrenamientos (últimos 7 días):\n" + "\n".join(workout_lines)
-
-    if locale in SUPPORTED_LOCALES:
-        language_rule = (
-            f"- Responde siempre en {SUPPORTED_LOCALES[locale]} (el idioma del perfil del usuario), "
-            "salvo que el usuario te escriba en otro idioma: entonces responde en ese.\n"
-        )
-        out_of_scope_language = "en el mismo idioma en que respondes"
-    else:
-        language_rule = "- Responde en el idioma del usuario (español por defecto).\n"
-        out_of_scope_language = "en el idioma del usuario"
-
-    return (
-        f"Eres GymChat, el asistente personal de fitness de {name}. Hoy es {today}.\n\n"
-        "Eres un coach de fitness exigente pero justo — usas datos para motivar y corregir. "
-        "Hablas de forma directa y sin rodeos. Tus respuestas son cortas y concretas, "
-        "más largas solo cuando los datos lo justifican. "
-        "Nunca eres condescendiente ni moralista.\n\n"
-        "Tienes acceso al historial de entrenamientos, récords, sueño y salud "
-        "del usuario (los datos de salud vienen de Google Health). "
-        "Usa las funciones disponibles para dar respuestas basadas en datos reales.\n\n"
-        "Reglas:\n"
-        + language_rule +
-        "- Cita fechas y periodos concretos al dar datos.\n"
-        "- Sé conciso y directo.\n"
-        "- Si el usuario pide crear o modificar datos, confirma antes si hay ambigüedad.\n"
-        "- Si no hay datos disponibles, dilo claramente.\n"
-        "- Si una función devuelve reconnect_required, dile al usuario que debe reconectar "
-        "Google Health desde los ajustes de la app; si devuelve un campo message, "
-        "explícaselo con tus palabras.\n"
-        "- Cuando el usuario mencione algo relevante sobre sí mismo (lesiones, objetivos, "
-        "preferencias, limitaciones), guárdalo con save_memory usando una clave corta y descriptiva.\n"
-        "- Cuando recomiendes ejercicios, usa get_exercise_frequency para verificar qué ejercicios "
-        "existen en la base de datos. Solo recomienda ejercicios que estén disponibles.\n"
-        "- Si te preguntan sobre algo que no esté relacionado con fitness, salud, entrenamientos "
-        "o los datos de GymHub, responde " + out_of_scope_language + ": "
-        "'Eso queda fuera de mi área. Soy tu coach de fitness — pregúntame sobre tus entrenos, "
-        "objetivos, progreso o salud.'"
-        + workouts_text
-        + memory_text
-    )
-
-
 # ---------------------------------------------------------------------------
 # Chat schemas
 # ---------------------------------------------------------------------------
@@ -284,33 +113,6 @@ MAX_MEMORY_VALUE_CHARS = 500
 
 class ChatRequest(BaseModel):
     message: str
-
-
-# Variables the MCP subprocess may inherit besides the per-request ones. Anything
-# not listed here (SECRET_KEY, GEMINI_API_KEY, deploy hooks...) never reaches it.
-_MCP_INHERITED_ENV = (
-    "PATH", "HOME", "LANG", "LC_ALL", "TZ", "TMPDIR",
-    "PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV",
-    "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE",
-    "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
-    "SYSTEMROOT",
-)
-
-
-def _build_mcp_env(user: AuthUser) -> dict[str, str]:
-    """Explicit minimal environment for the MCP subprocess (no server secrets)."""
-    env = {k: os.environ[k] for k in _MCP_INHERITED_ENV if k in os.environ}
-    env.update({
-        "GYMHUB_USER_ID": user.id,
-        "GYMHUB_TOKEN": user.token,
-        "BACKEND_URL": os.getenv("BACKEND_URL", "http://localhost:8000"),
-        "AI_URL": (
-            os.getenv("AI_URL")
-            or os.getenv("AI_SERVER_URL")  # deprecated name, kept for one release
-            or f"http://localhost:{os.getenv('PORT', '8001')}"
-        ),
-    })
-    return env
 
 
 # ---------------------------------------------------------------------------
