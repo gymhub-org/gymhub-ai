@@ -13,7 +13,7 @@ from tool_helpers import days_cutoff_str, duration_min_from_workout, volume_from
 # ---------------------------------------------------------------------------
 
 
-def analyze_performance_correlation(args: dict, user_id: str, db) -> dict:
+def analyze_performance_correlation(args: dict) -> dict:
     """Pearson correlation between two health/performance metrics."""
     metric1: str = args.get("metric1", "")
     metric2: str = args.get("metric2", "")
@@ -118,7 +118,7 @@ def analyze_performance_correlation(args: dict, user_id: str, db) -> dict:
     }
 
 
-def predict_performance_trend(args: dict, user_id: str, db) -> dict:
+def predict_performance_trend(args: dict) -> dict:
     """Simple OLS linear regression to predict exercise performance trend."""
     exercise_name: str = args.get("exercise_name", "")
     days: int = int(args.get("days", 30))
@@ -220,7 +220,7 @@ def _recovery_focus(reason) -> str:
     return "general"
 
 
-def suggest_recovery_protocol(args: dict, user_id: str, db) -> dict:
+def suggest_recovery_protocol(args: dict) -> dict:
     """Evaluate recovery signals (last 3 workouts, sleep, resting HR) and pick advice from ``reason``.
 
     ``reason`` is what the user says is wrong (injury, sleep, soreness, fatigue); an empty or
@@ -303,7 +303,7 @@ def _plan_weeks(value) -> int | None:
     return int(number)
 
 
-def generate_workout_plan(args: dict, user_id: str, db) -> dict:
+def generate_workout_plan(args: dict) -> dict:
     """Gather data for LLM to build a personalized workout plan of ``duration_weeks`` (1-52, default 4)."""
     weeks = _plan_weeks(args.get("duration_weeks", DEFAULT_PLAN_WEEKS))
     if weeks is None:
@@ -360,7 +360,7 @@ def generate_workout_plan(args: dict, user_id: str, db) -> dict:
     }
 
 
-def get_overtraining_risk_assessment(args: dict, user_id: str, db) -> dict:
+def get_overtraining_risk_assessment(args: dict) -> dict:
     """Assess overtraining risk based on volume, HR and sleep trends."""
     days: int = int(args.get("days", 14))
     now = datetime.now(timezone.utc).replace(tzinfo=None)

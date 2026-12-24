@@ -97,12 +97,11 @@ def test_every_tool_function_is_exposed_by_a_wrapper():
 @pytest.mark.parametrize("name", sorted(TARGETS))
 def test_wrapper_sends_the_keys_the_tool_reads(name, monkeypatch):
     module, function = TARGETS[name]
-    monkeypatch.setattr(server, "USER_ID", "u-42")
     monkeypatch.setattr(server, "TOKEN", "tok-42")
     seen = {}
 
-    def recorder(args, second, *rest):
-        seen.update(args=args, second=second, rest=rest)
+    def recorder(args, *rest):
+        seen.update(args=args, rest=rest)
         return {"ok": True}
 
     monkeypatch.setattr(MODULES[module], function, recorder)
@@ -115,7 +114,7 @@ def test_wrapper_sends_the_keys_the_tool_reads(name, monkeypatch):
     assert set(seen["args"]) == set(sig.parameters), "every parameter reaches the tool, and nothing else"
     assert set(seen["args"]) - DEAD_PARAMS.get(name, set()) <= every, f"{name} sends keys {set(seen['args']) - every} that {function} never reads"
     assert must_have <= set(seen["args"])
-    assert seen["second"] == ("tok-42" if module == "write_tools" else "u-42")
+    assert seen["rest"] == (("tok-42",) if module == "write_tools" else ())
 
 
 def test_generate_workout_plan_reads_duration_weeks():
@@ -138,15 +137,14 @@ def test_a_wrapper_with_a_none_optional_does_not_break_the_tool(fake):
     assert "error" not in server.get_exercise_frequency(muscle_name=None)
 
 
-def test_the_user_id_and_token_are_read_from_the_environment(monkeypatch):
+def test_the_token_is_read_from_the_environment(monkeypatch):
     import importlib
 
-    monkeypatch.setenv("GYMHUB_USER_ID", "u-env")
     monkeypatch.setenv("GYMHUB_TOKEN", "t-env")
     monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
     reloaded = importlib.reload(server)
     try:
-        assert (reloaded.USER_ID, reloaded.TOKEN) == ("u-env", "t-env")
+        assert reloaded.TOKEN == "t-env"
     finally:
         monkeypatch.undo()
         importlib.reload(server)

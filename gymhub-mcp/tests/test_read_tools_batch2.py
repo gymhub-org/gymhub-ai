@@ -49,7 +49,7 @@ def test_get_workouts_groups_sets(fake):
     s1 = _set("Press Banca", "ex-1", "80", "kg")
     s2 = _set("Press Banca", "ex-1", "75", "kg")
     fake.set("/workouts", [_workout(sets=[s1, s2])])
-    out = read_tools.get_workouts({"days": 30}, "u", None)
+    out = read_tools.get_workouts({"days": 30})
     assert out["total"] == 1
     assert out["workouts"][0]["exercises"]["Press Banca"] == ["80 kg", "75 kg"]
 
@@ -62,7 +62,7 @@ def test_get_workouts_duration_from_health(fake):
         "azm_fat_burn": 0, "azm_cardio": 0, "azm_peak": 0, "has_gps": False,
     }
     fake.set("/workouts", [_workout(health=health)])
-    out = read_tools.get_workouts({}, "u", None)
+    out = read_tools.get_workouts({})
     assert out["workouts"][0]["duration_min"] == 60.0
     assert out["workouts"][0]["health"]["calories"] == 500
 
@@ -70,25 +70,25 @@ def test_get_workouts_duration_from_health(fake):
 def test_get_workouts_duration_from_times(fake):
     w = _workout(start="2026-06-21T18:00:00", end="2026-06-21T19:30:00")
     fake.set("/workouts", [w])
-    out = read_tools.get_workouts({}, "u", None)
+    out = read_tools.get_workouts({})
     assert out["workouts"][0]["duration_min"] == 90.0
 
 
 def test_get_workouts_respects_limit(fake):
     fake.set("/workouts", [_workout(id_=f"w-{i}") for i in range(10)])
-    out = read_tools.get_workouts({"limit": 3}, "u", None)
+    out = read_tools.get_workouts({"limit": 3})
     assert out["total"] == 3
 
 
 def test_get_workouts_empty(fake):
     fake.set("/workouts", [])
-    out = read_tools.get_workouts({}, "u", None)
+    out = read_tools.get_workouts({})
     assert out == {"workouts": [], "total": 0}
 
 
 def test_get_workouts_error(fake):
     fake.set("/workouts", {"error": "backend HTTP 500"})
-    out = read_tools.get_workouts({}, "u", None)
+    out = read_tools.get_workouts({})
     assert "error" in out
 
 
@@ -99,7 +99,7 @@ def test_get_workouts_error(fake):
 def test_workout_count_returns_count(fake):
     fake.set("/workouts", [_workout(), _workout(id_="w-2")])
     out = read_tools.get_workout_count_in_period(
-        {"start_date": "2026-06-01", "end_date": "2026-06-30"}, "u", None
+        {"start_date": "2026-06-01", "end_date": "2026-06-30"}
     )
     assert out["count"] == 2
     assert out["start_date"] == "2026-06-01"
@@ -109,7 +109,7 @@ def test_workout_count_returns_count(fake):
 def test_workout_count_zero(fake):
     fake.set("/workouts", [])
     out = read_tools.get_workout_count_in_period(
-        {"start_date": "2026-06-01", "end_date": "2026-06-01"}, "u", None
+        {"start_date": "2026-06-01", "end_date": "2026-06-01"}
     )
     assert out["count"] == 0
 
@@ -117,7 +117,7 @@ def test_workout_count_zero(fake):
 def test_workout_count_passes_dates(fake):
     fake.set("/workouts", [])
     read_tools.get_workout_count_in_period(
-        {"start_date": "2026-06-10", "end_date": "2026-06-20"}, "u", None
+        {"start_date": "2026-06-10", "end_date": "2026-06-20"}
     )
     call = next(c for c in fake.calls if c[1] == "/workouts")
     assert "start_date" in call[2]
@@ -132,7 +132,7 @@ def test_workouts_in_period_adaptation(fake):
     s = _set("Remo", "ex-2", "60", "kg")
     fake.set("/workouts", [_workout(id_="w-1", sets=[s], start="2026-06-15T10:00:00", end="2026-06-15T11:00:00")])
     result = read_tools.get_workouts_in_period(
-        {"start_date": "2026-06-01", "end_date": "2026-06-30"}, "u", None
+        {"start_date": "2026-06-01", "end_date": "2026-06-30"}
     )
     assert len(result) == 1
     assert result[0]["date"] == "2026-06-15"
@@ -143,7 +143,7 @@ def test_workouts_in_period_adaptation(fake):
 def test_workouts_in_period_empty(fake):
     fake.set("/workouts", [])
     result = read_tools.get_workouts_in_period(
-        {"start_date": "2026-06-01", "end_date": "2026-06-30"}, "u", None
+        {"start_date": "2026-06-01", "end_date": "2026-06-30"}
     )
     assert result == []
 
@@ -158,14 +158,14 @@ def test_exercise_history_two_step(fake):
         {"date": _day(2) + "T18:00:00", "value": "80", "measurement": "kg"},
         {"date": _day(1) + "T18:00:00", "value": "85", "measurement": "kg"},
     ])
-    out = read_tools.get_exercise_history({"exercise_name": "Press Banca", "days": 90}, "u", None)
+    out = read_tools.get_exercise_history({"exercise_name": "Press Banca", "days": 90})
     assert out["exercise"] == "Press Banca"
     assert len(out["history"]) == 2
 
 
 def test_exercise_history_not_found(fake):
     fake.set(RESOLVE, unknown())
-    out = read_tools.get_exercise_history({"exercise_name": "unknown"}, "u", None)
+    out = read_tools.get_exercise_history({"exercise_name": "unknown"})
     assert "error" in out and "not found" in out["error"].lower()
 
 
@@ -175,7 +175,7 @@ def test_exercise_history_groups_by_date(fake):
         {"date": _day(2) + "T18:00:00", "value": "30", "measurement": "kg"},
         {"date": _day(2) + "T18:05:00", "value": "25", "measurement": "kg"},
     ])
-    out = read_tools.get_exercise_history({"exercise_name": "Curl Biceps", "days": 90}, "u", None)
+    out = read_tools.get_exercise_history({"exercise_name": "Curl Biceps", "days": 90})
     assert len(out["history"]) == 1
     assert len(out["history"][0]["sets"]) == 2
 
@@ -190,7 +190,7 @@ def test_weight_progress_two_step(fake):
         {"date": "2026-06-01", "value": 75.0},
         {"date": "2026-06-15", "value": 80.0},
     ])
-    out = read_tools.get_weight_progress({"exercise_name": "Press Banca", "days": 60}, "u", None)
+    out = read_tools.get_weight_progress({"exercise_name": "Press Banca", "days": 60})
     assert out["exercise"] == "Press Banca"
     assert out["unit"] == "kg"
     assert len(out["data"]) == 2
@@ -199,14 +199,14 @@ def test_weight_progress_two_step(fake):
 
 def test_weight_progress_not_found(fake):
     fake.set(RESOLVE, unknown())
-    out = read_tools.get_weight_progress({"exercise_name": "x"}, "u", None)
+    out = read_tools.get_weight_progress({"exercise_name": "x"})
     assert "error" in out
 
 
 def test_weight_progress_passes_exercise_id(fake):
     fake.set(RESOLVE, matched(_exercise("ex-99", "Sentadilla")))
     fake.set("/analytics/weight-progress", [])
-    read_tools.get_weight_progress({"exercise_name": "Sentadilla", "days": 30}, "u", None)
+    read_tools.get_weight_progress({"exercise_name": "Sentadilla", "days": 30})
     wp_calls = [c for c in fake.calls if c[1] == "/analytics/weight-progress"]
     assert wp_calls[0][2]["exercise_id"] == "ex-99"
     assert wp_calls[0][2]["days"] == 30
@@ -228,7 +228,7 @@ def test_correlation_sleep_steps(fake):
         {"date": _day(1), "steps": 10000, "resting_heart_rate": 54},
     ])
     out = read_tools.analyze_performance_correlation(
-        {"metric1": "sleep_efficiency", "metric2": "steps", "days": 30}, "u", None
+        {"metric1": "sleep_efficiency", "metric2": "steps", "days": 30}
     )
     assert out["metric1"] == "sleep_efficiency"
     assert out["correlation_r"] is not None
@@ -239,7 +239,7 @@ def test_correlation_insufficient_data(fake):
     fake.set("/health/sleep", [])
     fake.set("/health/daily", [])
     out = read_tools.analyze_performance_correlation(
-        {"metric1": "sleep_duration", "metric2": "resting_hr", "days": 7}, "u", None
+        {"metric1": "sleep_duration", "metric2": "resting_hr", "days": 7}
     )
     assert out["correlation_r"] is None
     assert out["sample_size"] == 0
@@ -257,7 +257,7 @@ def test_correlation_weight_metric(fake):
         {"date": _day(1), "duration_ms": 7_500_000, "efficiency": 90},
     ])
     out = read_tools.analyze_performance_correlation(
-        {"metric1": "weight", "metric2": "sleep_duration", "days": 30}, "u", None
+        {"metric1": "weight", "metric2": "sleep_duration", "days": 30}
     )
     assert out["sample_size"] == 3
 
@@ -273,7 +273,7 @@ def test_predict_trend_improving(fake):
         {"date": "2026-06-08", "value": 72.5},
         {"date": "2026-06-15", "value": 75.0},
     ])
-    out = read_tools.predict_performance_trend({"exercise_name": "Press Banca", "days": 30}, "u", None)
+    out = read_tools.predict_performance_trend({"exercise_name": "Press Banca", "days": 30})
     assert out["exercise"] == "Press Banca"
     assert out["trend"] == "mejorando"
     assert out["slope_per_week"] > 0
@@ -282,13 +282,13 @@ def test_predict_trend_improving(fake):
 def test_predict_trend_insufficient_data(fake):
     fake.set(RESOLVE, matched(_exercise("ex-1", "Press Banca")))
     fake.set("/analytics/weight-progress", [{"date": "2026-06-01", "value": 80.0}])
-    out = read_tools.predict_performance_trend({"exercise_name": "Press Banca"}, "u", None)
+    out = read_tools.predict_performance_trend({"exercise_name": "Press Banca"})
     assert out["trend"] == "insufficient_data"
 
 
 def test_predict_trend_not_found(fake):
     fake.set(RESOLVE, unknown())
-    out = read_tools.predict_performance_trend({"exercise_name": "x"}, "u", None)
+    out = read_tools.predict_performance_trend({"exercise_name": "x"})
     assert "error" in out
 
 
@@ -305,7 +305,7 @@ def test_suggest_recovery_aggregates(fake):
     fake.set("/health/daily", [
         {"date": "2026-06-21", "resting_heart_rate": 60}
     ])
-    out = read_tools.suggest_recovery_protocol({}, "u", None)
+    out = read_tools.suggest_recovery_protocol({})
     assert out["workout_count"] == 1
     assert out["total_load_kg"] == 200.0
     assert out["avg_sleep_efficiency"] == 75
@@ -321,7 +321,7 @@ def test_suggest_recovery_uses_the_three_newest_workouts(fake):
         for day, volume in [(21, 50), (19, 40), (17, 30), (15, 20), (13, 10)]
     ]
     fake.set("/workouts", newest_first)
-    out = read_tools.suggest_recovery_protocol({}, "u", None)
+    out = read_tools.suggest_recovery_protocol({})
     assert out["workout_count"] == 3
     assert out["total_load_kg"] == 120.0  # 50 + 40 + 30, not the oldest 10 + 20 + 30
     assert out["total_duration_min"] == 180.0
@@ -334,14 +334,14 @@ def test_suggest_recovery_does_not_depend_on_the_response_order(fake):
                  sets=[_set(value=str(volume))])
         for day, volume in days
     ])
-    assert read_tools.suggest_recovery_protocol({}, "u", None)["total_load_kg"] == 120.0
+    assert read_tools.suggest_recovery_protocol({})["total_load_kg"] == 120.0
 
 
 def test_suggest_recovery_no_data(fake):
     fake.set("/workouts", [])
     fake.set("/health/sleep", [])
     fake.set("/health/daily", [])
-    out = read_tools.suggest_recovery_protocol({}, "u", None)
+    out = read_tools.suggest_recovery_protocol({})
     assert out["workout_count"] == 0
     assert out["avg_sleep_efficiency"] is None
 
@@ -363,7 +363,7 @@ def test_generate_plan_groups_by_muscle(fake):
         {"muscle": "pecho", "volume": 200.0, "week": "2026-W25"},
     ])
     out = read_tools.generate_workout_plan(
-        {"focus_muscle_groups": ["pecho"], "goal": "fuerza", "intensity_level": "high"}, "u", None
+        {"focus_muscle_groups": ["pecho"], "goal": "fuerza", "intensity_level": "high"}
     )
     assert "Press Banca" in out["exercises_by_muscle"]["pecho"]
     assert "Aperturas" in out["exercises_by_muscle"]["pecho"]
@@ -377,7 +377,7 @@ def test_generate_plan_empty(fake):
     fake.set("/analytics/max-lifts", [])
     fake.set("/analytics/muscle-balance", [])
     out = read_tools.generate_workout_plan(
-        {"focus_muscle_groups": ["pecho"], "goal": "", "intensity_level": "moderate"}, "u", None
+        {"focus_muscle_groups": ["pecho"], "goal": "", "intensity_level": "moderate"}
     )
     assert out["exercises_by_muscle"] == {"pecho": []}
     assert out["personal_records"] == []
@@ -403,7 +403,7 @@ def test_overtraining_risk_low(fake):
         {"date": "2026-06-20", "efficiency": 85},
         {"date": "2026-06-21", "efficiency": 87},
     ])
-    out = read_tools.get_overtraining_risk_assessment({"days": 14}, "u", None)
+    out = read_tools.get_overtraining_risk_assessment({"days": 14})
     assert out["risk_level"] == "bajo"
     assert out["data_summary"]["recent_workout_count"] == 1
 
@@ -417,7 +417,7 @@ def test_overtraining_risk_volume_spike(fake):
     ])
     fake.set("/health/daily", [])
     fake.set("/health/sleep", [])
-    out = read_tools.get_overtraining_risk_assessment({"days": 14}, "u", None)
+    out = read_tools.get_overtraining_risk_assessment({"days": 14})
     assert out["risk_level"] in ("moderado", "alto")
     assert any("volumen" in f.lower() for f in out["risk_factors"])
 
@@ -517,7 +517,7 @@ def test_delete_weight_log_not_found(fake):
     ("2026-06-30", "2026-06-01"),  # end before start
 ])
 def test_period_tools_reject_bad_dates(fake, tool, start, end):
-    out = getattr(read_tools, tool)({"start_date": start, "end_date": end}, "u", None)
+    out = getattr(read_tools, tool)({"start_date": start, "end_date": end})
     assert "error" in out
     assert fake.calls == []
 
@@ -536,22 +536,22 @@ def test_log_weight_rejects_a_non_numeric_weight(fake):
 @pytest.mark.parametrize("weeks", [1, 4, 52])
 def test_plan_reflects_the_requested_weeks(fake, weeks):
     out = read_tools.generate_workout_plan(
-        {"duration_weeks": weeks, "focus_muscle_groups": ["pecho"], "goal": "fuerza"}, "u", None)
+        {"duration_weeks": weeks, "focus_muscle_groups": ["pecho"], "goal": "fuerza"})
     assert out["duration_weeks"] == weeks
 
 
 def test_plan_accepts_weeks_sent_as_a_numeric_string(fake):
-    out = read_tools.generate_workout_plan({"duration_weeks": "8", "focus_muscle_groups": []}, "u", None)
+    out = read_tools.generate_workout_plan({"duration_weeks": "8", "focus_muscle_groups": []})
     assert out["duration_weeks"] == 8
 
 
 def test_plan_defaults_to_four_weeks(fake):
-    assert read_tools.generate_workout_plan({"focus_muscle_groups": []}, "u", None)["duration_weeks"] == 4
+    assert read_tools.generate_workout_plan({"focus_muscle_groups": []})["duration_weeks"] == 4
 
 
 @pytest.mark.parametrize("weeks", [0, -1, 53, 1000, "abc", None, 2.5])
 def test_plan_rejects_weeks_out_of_range_without_calling_the_backend(fake, weeks):
-    out = read_tools.generate_workout_plan({"duration_weeks": weeks, "focus_muscle_groups": ["pecho"]}, "u", None)
+    out = read_tools.generate_workout_plan({"duration_weeks": weeks, "focus_muscle_groups": ["pecho"]})
     assert "error" in out and "duration_weeks" in out["error"]
     assert fake.calls == []
 
@@ -569,27 +569,27 @@ def test_plan_rejects_weeks_out_of_range_without_calling_the_backend(fake, weeks
     ("Injury in my knee", "injury"),
 ])
 def test_recovery_reason_picks_the_focus(fake, reason, focus):
-    out = read_tools.suggest_recovery_protocol({"reason": reason}, "u", None)
+    out = read_tools.suggest_recovery_protocol({"reason": reason})
     assert out["focus"] == focus
     assert out["reason"] == reason
     assert out["advice"] and all(isinstance(a, str) for a in out["advice"])
 
 
 def test_different_reasons_give_different_advice(fake):
-    fatigue = read_tools.suggest_recovery_protocol({"reason": "cansancio"}, "u", None)["advice"]
-    injury = read_tools.suggest_recovery_protocol({"reason": "lesión"}, "u", None)["advice"]
+    fatigue = read_tools.suggest_recovery_protocol({"reason": "cansancio"})["advice"]
+    injury = read_tools.suggest_recovery_protocol({"reason": "lesión"})["advice"]
     assert fatigue != injury
 
 
 @pytest.mark.parametrize("args", [{}, {"reason": ""}, {"reason": "   "}, {"reason": None}, {"reason": "quiero un helado"}])
 def test_an_empty_or_unknown_reason_gets_general_advice(fake, args):
-    out = read_tools.suggest_recovery_protocol(args, "u", None)
+    out = read_tools.suggest_recovery_protocol(args)
     assert out["focus"] == "general"
     assert out["advice"]
 
 
 def test_the_reason_does_not_change_the_measured_signals(fake):
-    a = read_tools.suggest_recovery_protocol({"reason": "cansancio"}, "u", None)
-    b = read_tools.suggest_recovery_protocol({}, "u", None)
+    a = read_tools.suggest_recovery_protocol({"reason": "cansancio"})
+    b = read_tools.suggest_recovery_protocol({})
     for key in ("total_load_kg", "workout_count", "sleep_deficit", "avg_resting_hr"):
         assert a[key] == b[key]
