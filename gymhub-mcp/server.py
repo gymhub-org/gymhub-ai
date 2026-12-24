@@ -11,7 +11,6 @@ import write_tools
 
 load_dotenv()
 
-USER_ID: str = os.environ.get("GYMHUB_USER_ID", "")
 TOKEN: str = os.environ.get("GYMHUB_TOKEN", "")
 
 mcp = FastMCP("gymhub-mcp")
@@ -29,7 +28,7 @@ def get_workouts(days: int = 30, limit: int = 20) -> dict:
     Devuelve título, fecha, duración, ejercicios agrupados con sus series y métricas de salud
     (calorías, FC media, zonas AZM). Útil para responder preguntas sobre sesiones recientes.
     """
-    return read_tools.get_workouts({"days": days, "limit": limit}, USER_ID, None)
+    return read_tools.get_workouts({"days": days, "limit": limit})
 
 
 @mcp.tool()
@@ -40,7 +39,7 @@ def get_exercise_prs(exercise_name: Optional[str] = None) -> dict:
     Si se especifica exercise_name se filtra por ese ejercicio (nombre exacto, en español o inglés).
     Incluye músculo trabajado, valor máximo, unidad y fecha del récord.
     """
-    return read_tools.get_exercise_prs({"exercise_name": exercise_name}, USER_ID, None)
+    return read_tools.get_exercise_prs({"exercise_name": exercise_name})
 
 
 @mcp.tool()
@@ -50,7 +49,7 @@ def get_analytics_summary(days: int = 30) -> dict:
     Permite detectar tendencias de mejora o bajada en el rendimiento.
     El campo 'previous' contiene los mismos KPIs del periodo equivalente anterior.
     """
-    return read_tools.get_analytics_summary({"days": days}, USER_ID, None)
+    return read_tools.get_analytics_summary({"days": days})
 
 
 @mcp.tool()
@@ -61,7 +60,7 @@ def get_exercise_frequency(days: int = 90, muscle_name: Optional[str] = None) ->
     Útil para identificar qué ejercicios se entrenan más o menos.
     """
     return read_tools.get_exercise_frequency(
-        {"days": days, "muscle_name": muscle_name}, USER_ID, None
+        {"days": days, "muscle_name": muscle_name}
     )
 
 
@@ -76,7 +75,7 @@ def get_exercise_history(exercise_name: str, days: int = 90) -> dict:
     El nombre debe ser exacto (español o inglés). Si es ambiguo devuelve los candidatos; si no existe, un error: usa list_exercises.
     """
     return read_tools.get_exercise_history(
-        {"exercise_name": exercise_name, "days": days}, USER_ID, None
+        {"exercise_name": exercise_name, "days": days}
     )
 
 
@@ -88,7 +87,7 @@ def get_weight_progress(exercise_name: str, days: int = 60) -> dict:
     Útil para visualizar progresión de fuerza o detectar estancamientos.
     """
     return read_tools.get_weight_progress(
-        {"exercise_name": exercise_name, "days": days}, USER_ID, None
+        {"exercise_name": exercise_name, "days": days}
     )
 
 
@@ -99,7 +98,7 @@ def get_daily_health(days: int = 14) -> dict:
     Incluye promedios de pasos y calorías del periodo.
     Útil para responder preguntas sobre actividad general o comparar días.
     """
-    return read_tools.get_daily_health({"days": days}, USER_ID, None)
+    return read_tools.get_daily_health({"days": days})
 
 
 @mcp.tool()
@@ -111,7 +110,7 @@ def get_pending_cardio() -> dict:
     el modal de subida de cardio de la app. Úsalo antes de sync_pending_cardio para enseñar al
     usuario qué se subiría, o cuando pregunte qué cardio tiene pendiente de subir al calendario.
     """
-    return read_tools.get_pending_cardio({}, USER_ID, None)
+    return read_tools.get_pending_cardio({})
 
 
 @mcp.tool()
@@ -121,7 +120,7 @@ def get_sleep_logs(days: int = 14) -> dict:
     Solo incluye el sueño principal de cada noche (is_main_sleep=True).
     Devuelve también promedios de duración y eficiencia del periodo.
     """
-    return read_tools.get_sleep_logs({"days": days}, USER_ID, None)
+    return read_tools.get_sleep_logs({"days": days})
 
 
 @mcp.tool()
@@ -131,7 +130,7 @@ def get_muscle_balance(days: int = 90) -> dict:
     Permite detectar desequilibrios musculares (e.g. mucho pecho, poca espalda).
     Incluye totales acumulados por músculo en el periodo completo.
     """
-    return read_tools.get_muscle_balance({"days": days}, USER_ID, None)
+    return read_tools.get_muscle_balance({"days": days})
 
 
 @mcp.tool()
@@ -142,7 +141,7 @@ def get_workout_count_in_period(start_date: str, end_date: str) -> dict:
     Devuelve {count, start_date, end_date}.
     """
     return read_tools.get_workout_count_in_period(
-        {"start_date": start_date, "end_date": end_date}, USER_ID, None
+        {"start_date": start_date, "end_date": end_date}
     )
 
 
@@ -154,7 +153,7 @@ def get_workouts_in_period(start_date: str, end_date: str) -> list:
     Cada workout incluye id, título, fecha, duración en minutos y ejercicios agrupados con sus series.
     """
     return read_tools.get_workouts_in_period(
-        {"start_date": start_date, "end_date": end_date}, USER_ID, None
+        {"start_date": start_date, "end_date": end_date}
     )
 
 
@@ -164,7 +163,7 @@ def get_user_profile() -> dict:
 
     Útil para contextualizar recomendaciones de carga, IMC o progreso corporal.
     """
-    return read_tools.get_user_profile({}, USER_ID, None)
+    return read_tools.get_user_profile({})
 
 
 @mcp.tool()
@@ -174,7 +173,7 @@ def get_weight_logs(days: int = 90) -> dict:
     Devuelve una lista de entradas con fecha, peso (kg) y % grasa (si se registró),
     más los valores más recientes como campos de acceso rápido.
     """
-    return read_tools.get_weight_logs({"days": days}, USER_ID, None)
+    return read_tools.get_weight_logs({"days": days})
 
 
 @mcp.tool()
@@ -184,7 +183,7 @@ def get_workout_frequency(days: int = 90) -> dict:
     Úsalo para hablar de constancia: cuántas veces entrena por semana y si es regular.
     days: ventana hacia atrás (1–3650).
     """
-    return read_tools.get_workout_frequency({"days": days}, USER_ID, None)
+    return read_tools.get_workout_frequency({"days": days})
 
 
 @mcp.tool()
@@ -194,7 +193,7 @@ def get_volume_trend(days: int = 90) -> dict:
     Úsalo para ver si la carga de trabajo sube o baja con el tiempo.
     days: ventana hacia atrás (1–3650).
     """
-    return read_tools.get_volume_trend({"days": days}, USER_ID, None)
+    return read_tools.get_volume_trend({"days": days})
 
 
 @mcp.tool()
@@ -204,7 +203,7 @@ def get_session_durations(days: int = 90) -> dict:
     Úsalo para responder cuánto suele durar el entrenamiento del usuario.
     days: ventana hacia atrás (1–3650).
     """
-    return read_tools.get_session_durations({"days": days}, USER_ID, None)
+    return read_tools.get_session_durations({"days": days})
 
 
 @mcp.tool()
@@ -214,7 +213,7 @@ def get_workout_detail(workout_id: str) -> dict:
     workout_id: id obtenido de get_workouts o get_workouts_in_period. Devuelve error si no existe
     o no pertenece al usuario.
     """
-    return read_tools.get_workout_detail({"workout_id": workout_id}, USER_ID, None)
+    return read_tools.get_workout_detail({"workout_id": workout_id})
 
 
 @mcp.tool()
@@ -223,7 +222,7 @@ def list_muscles(lang: Optional[str] = None) -> dict:
 
     lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.
     """
-    return read_tools.list_muscles({"lang": lang}, USER_ID, None)
+    return read_tools.list_muscles({"lang": lang})
 
 
 @mcp.tool()
@@ -234,7 +233,7 @@ def list_exercises(muscle_name: Optional[str] = None, lang: Optional[str] = None
     lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.
     Úsalo antes de recomendar o registrar ejercicios, para usar solo nombres que existen.
     """
-    return read_tools.list_exercises({"muscle_name": muscle_name, "lang": lang}, USER_ID, None)
+    return read_tools.list_exercises({"muscle_name": muscle_name, "lang": lang})
 
 
 @mcp.tool()
@@ -253,7 +252,7 @@ def search_exercises(
     si 'more_available' es true, afina la búsqueda. Úsalo cuando el usuario no recuerda el nombre exacto o pide ideas.
     """
     return read_tools.search_exercises(
-        {"query": query, "muscle": muscle, "equipment": equipment, "lang": lang}, USER_ID, None
+        {"query": query, "muscle": muscle, "equipment": equipment, "lang": lang}
     )
 
 
@@ -267,7 +266,7 @@ def get_exercise_detail(exercise_name: str, lang: Optional[str] = None) -> dict:
     instructions_locale indica el idioma real de los pasos (inglés si no hay traducción).
     Para el vídeo o la imagen usa get_exercise_media.
     """
-    return read_tools.get_exercise_detail({"exercise_name": exercise_name, "lang": lang}, USER_ID, None)
+    return read_tools.get_exercise_detail({"exercise_name": exercise_name, "lang": lang})
 
 
 @mcp.tool()
@@ -276,7 +275,7 @@ def get_exercise_media(exercise_name: str) -> dict:
 
     exercise_name: nombre exacto (español o inglés). Si es ambiguo devuelve los candidatos; si no existe, un error.
     """
-    return read_tools.get_exercise_media({"exercise_name": exercise_name}, USER_ID, None)
+    return read_tools.get_exercise_media({"exercise_name": exercise_name})
 
 
 @mcp.tool()
@@ -285,7 +284,7 @@ def get_my_exercise_requests() -> dict:
 
     Cada petición indica estado (pending/approved/rejected) y el motivo si fue rechazada.
     """
-    return read_tools.get_my_exercise_requests({}, USER_ID, None)
+    return read_tools.get_my_exercise_requests({})
 
 
 # ---------------------------------------------------------------------------
@@ -471,7 +470,7 @@ def analyze_performance_correlation(metric1: str, metric2: str, days: int = 60) 
     Devuelve el coeficiente r, tamaño de muestra e interpretación en español.
     """
     return read_tools.analyze_performance_correlation(
-        {"metric1": metric1, "metric2": metric2, "days": days}, USER_ID, None
+        {"metric1": metric1, "metric2": metric2, "days": days}
     )
 
 
@@ -483,7 +482,7 @@ def predict_performance_trend(exercise_name: str, days: int = 30) -> dict:
     y la dirección de la tendencia (mejorando/estable/bajando).
     """
     return read_tools.predict_performance_trend(
-        {"exercise_name": exercise_name, "days": days}, USER_ID, None
+        {"exercise_name": exercise_name, "days": days}
     )
 
 
@@ -497,7 +496,7 @@ def suggest_recovery_protocol(reason: str = "") -> dict:
     reason: lo que cuenta el usuario (lesión, mal sueño, agujetas, cansancio). Elige el foco
     y los consejos devueltos (injury, sleep, soreness, fatigue); vacío o desconocido = general.
     """
-    return read_tools.suggest_recovery_protocol({"reason": reason}, USER_ID, None)
+    return read_tools.suggest_recovery_protocol({"reason": reason})
 
 
 @mcp.tool()
@@ -522,8 +521,6 @@ def generate_workout_plan(
             "goal": goal,
             "intensity_level": intensity_level,
         },
-        USER_ID,
-        None,
     )
 
 
@@ -535,7 +532,7 @@ def get_overtraining_risk_assessment(days: int = 14) -> dict:
     Devuelve nivel de riesgo (bajo/moderado/alto), factores detectados y recomendaciones.
     """
     return read_tools.get_overtraining_risk_assessment(
-        {"days": days}, USER_ID, None
+        {"days": days}
     )
 
 

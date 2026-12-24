@@ -26,7 +26,7 @@ def _tool_calls():
 
 def _calls_with_nodes():
     """Yield (file, line, method, path, call) for each literal ``backend_client.<verb>(path, ...)``."""
-    for name in ("read_tools.py", "write_tools.py"):
+    for name in ("read_tools.py", "catalog_read_tools.py", "insight_tools.py", "write_tools.py"):
         tree = ast.parse((ROOT / name).read_text())
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
