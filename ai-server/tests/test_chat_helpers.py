@@ -149,7 +149,7 @@ def test_mcp_env_has_what_the_mcp_server_needs(monkeypatch):
 
     env = chat._build_mcp_env(user)
 
-    assert env["GYMHUB_USER_ID"] == "user-1"
+    assert "GYMHUB_USER_ID" not in env  # no tool reads it: the token already identifies the user
     assert env["GYMHUB_TOKEN"] == "jwt-token"
     assert env["BACKEND_URL"] == "http://backend:8000"
     assert env["AI_URL"] == "http://ai:8001"

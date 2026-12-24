@@ -17,8 +17,8 @@ Copy from `ai-server/.env.example`.
 
 ## `gymhub-mcp`
 
-It receives its variables injected by `ai-server` at subprocess spawn time (`GYMHUB_USER_ID`,
-`GYMHUB_TOKEN`, `BACKEND_URL`, `AI_URL`) and does not need its own `.env` file.
+It receives its variables injected by `ai-server` at subprocess spawn time (`GYMHUB_TOKEN`,
+`BACKEND_URL`, `AI_URL`) and does not need its own `.env` file.
 
 ## Production (Dokploy)
 

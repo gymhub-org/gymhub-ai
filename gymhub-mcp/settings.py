@@ -20,10 +20,6 @@ def gymhub_token() -> str:
     return os.environ.get("GYMHUB_TOKEN", "")
 
 
-def gymhub_user_id() -> str:
-    return os.environ.get("GYMHUB_USER_ID", "")
-
-
 def ai_url() -> str:
     """AI server base URL: ``AI_URL``, else the deprecated ``AI_SERVER_URL``, else the dev default."""
     return os.environ.get("AI_URL") or os.environ.get("AI_SERVER_URL") or DEFAULT_AI_URL
