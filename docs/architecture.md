@@ -16,6 +16,7 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
 - **`main.py`** — Bootstrap: loads `.env`, configures CORS for the frontend origin, exposes `/health`. No database engine or table creation.
 - **`backend_client.py`** — Thin `httpx` wrapper (`get`/`post`/`delete`) that calls the backend with a per-request user token. Follows only same-origin GET redirects so the token is never forwarded off-host.
 - **`auth.py`** — Decodes the JWT locally (fast reject), then resolves the user via the backend `GET /auth/me`. Returns an `AuthUser` dataclass with `id`, `name`, `token`, `is_root`. No DB lookup.
+- **`settings.py`** (in both `ai-server/` and `gymhub-mcp/`) — every environment variable the process reads, as functions that read when called (so tests and `.env` loading both work). The only other reads are `auth.SECRET_KEY` (fails fast at import) and the allow-list that `mcp_bridge.build_mcp_env` passes to the MCP subprocess.
 - **`chat_prompt.py`** — `system_prompt(name, memories, recent_workouts, locale)` and `SUPPORTED_LOCALES`.
 - **`chat_context.py`** — what a chat turn reads from the backend (history, memories, usage, profile locale, recent workouts) behind one `_read` helper that logs and falls back; `get_usage` returns `None` so the rate limit fails closed.
 - **`mcp_bridge.py`** — MCP tool schemas to Gemini declarations (`mcp_to_genai_tools`) and the minimal subprocess environment (`build_mcp_env`).

@@ -5,10 +5,12 @@ from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
+import settings  # noqa: E402  (reads the environment when called, so after load_dotenv)
+
 # Configure root logging so module loggers (e.g. tool-call traces in chat.py)
 # are actually emitted. Honour LOG_LEVEL, defaulting to INFO.
 logging.basicConfig(
-    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    level=settings.log_level(),
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
@@ -22,7 +24,7 @@ from chat import router as chat_router  # noqa: E402
 
 app = FastAPI(title="GymHub AI Server")
 
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+FRONTEND_URL = settings.frontend_url()
 origins = list({"http://localhost:5173", "http://127.0.0.1:5173", FRONTEND_URL})
 
 app.add_middleware(
@@ -43,11 +45,11 @@ async def root():
 
 @app.get("/health")
 async def health():
-    configured = bool(os.getenv("GEMINI_API_KEY"))
+    configured = bool(settings.gemini_api_key())
     return {
         "status": "ok",
         "service": "gymhub-ai",
-        "model": os.getenv("GEMINI_MODEL", "gemini-2.0-flash") if configured else None,
-        "version": os.getenv("APP_VERSION") or "dev",
-        "commit": (os.getenv("GIT_COMMIT") or "local")[:7],
+        "model": settings.gemini_model() if configured else None,
+        "version": settings.app_version(),
+        "commit": settings.git_commit(),
     }
