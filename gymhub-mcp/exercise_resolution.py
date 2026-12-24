@@ -9,12 +9,29 @@ import backend_client
 MAX_NAME_LEN = 200  # the backend rejects a longer ``text``
 
 
-def _label(entry: dict) -> str:
+def label(entry: dict) -> str:
     """Name to show the user: the one in their language, else the stored name."""
     return entry.get("display_name") or entry.get("name") or ""
 
 
-def resolve_exercise(exercise_name) -> dict:
+SUPPORTED_LANGS = ("es", "en")
+
+
+def lang_param(value) -> dict:
+    """Query params for the ``lang`` a tool was asked to answer in.
+
+    Empty when ``lang`` is not given: the backend then uses the user's locale. A value that is not
+    ``es`` or ``en`` is an error (``{"error": ...}``), so the tool never calls the backend with it.
+    """
+    lang = str(value or "").strip().lower()
+    if not lang:
+        return {}
+    if lang not in SUPPORTED_LANGS:
+        return {"error": f"lang must be one of: {', '.join(SUPPORTED_LANGS)}"}
+    return {"lang": lang}
+
+
+def resolve_exercise(exercise_name, lang: str | None = None) -> dict:
     """Resolve ``exercise_name`` to one exercise.
 
     Returns ``{"exercise": {"id": ..., "name": ..., "tracking_type": ...}}`` for a certain match. Anything else is
@@ -27,7 +44,7 @@ def resolve_exercise(exercise_name) -> dict:
     if len(text) > MAX_NAME_LEN:
         return {"error": f"exercise_name must be at most {MAX_NAME_LEN} characters"}
 
-    data = backend_client.get("/exercises/resolve", {"text": text})
+    data = backend_client.get("/exercises/resolve", {"text": text, **({"lang": lang} if lang else {})})
     if backend_client.is_error(data):
         return data
 
@@ -35,7 +52,7 @@ def resolve_exercise(exercise_name) -> dict:
     exercise = data.get("exercise") if status == "matched" else None
     if status == "matched" and isinstance(exercise, dict) and exercise.get("id"):
         return {"exercise": {
-            "id": exercise["id"], "name": _label(exercise), "tracking_type": exercise.get("tracking_type"),
+            "id": exercise["id"], "name": label(exercise), "tracking_type": exercise.get("tracking_type"),
         }}
     if status == "ambiguous" and data.get("candidates"):
         return {
@@ -45,7 +62,7 @@ def resolve_exercise(exercise_name) -> dict:
             ),
             "status": "ambiguous",
             "candidates": [
-                {"name": _label(c), "muscle": (c.get("muscle") or {}).get("name")}
+                {"name": label(c), "muscle": (c.get("muscle") or {}).get("name")}
                 for c in data["candidates"]
             ],
         }

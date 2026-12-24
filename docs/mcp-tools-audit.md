@@ -83,7 +83,7 @@ Legend: **Covered** (a tool exists), **Added** (missing and sensible, implemente
 
 | Tool | What is outdated | Fix on this branch |
 |---|---|---|
-| `list_exercises`, `list_muscles` | Return the stored `name`, ignore `display_name` and `lang`; no tracking type | Return `display_name` (fallback `name`), take an optional `lang` (`es`/`en`), exercises carry `tracking_type` |
+| `list_exercises`, `list_muscles` | Return the stored `name` and ignore `display_name` and `lang` | Return `display_name` (fallback `name`) for exercises and muscles, take an optional `lang` (`es`/`en`); the muscle filter matches either language |
 | `generate_workout_plan` | Offers stored names to the model | Uses `display_name` |
 | `request_exercise` | Finds the muscle by stored name only: an `en` user typing "chest" never matches a Spanish stored name | Matches stored name, `display_name` or slug |
 | `get_user_profile` | Hides `locale` and `health_connected` | Returns both |

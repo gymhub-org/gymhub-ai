@@ -45,6 +45,8 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_exercise_prs` | read | All-time personal records per exercise |
 | `get_analytics_summary` | read | KPI comparison: current vs previous period |
 | `get_exercise_frequency` | read | Most-trained exercises by session count |
+| `get_exercise_detail` | read | One exercise: tracking type, muscles with role, library info, instructions (`GET /exercises/{id}`, optional `lang`) |
+| `search_exercises` | read | Catalog search by text and/or muscle: the resolver's verdict plus up to 20 name matches (accent-insensitive, any language) |
 | `get_exercise_history` | read | Time-series of sets for one exercise: one row per set (`set_number`, `reps`, `weight_kg`, `duration_s`, `distance_m`; legacy rows `value` + `measurement`) plus the exercise's `metric` / `unit` |
 | `get_weight_progress` | read | Daily max weight trend for one exercise |
 | `get_daily_health` | read | Daily activity from Google Health (steps, calories, AZM) |
@@ -59,8 +61,8 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_volume_trend` | read | Training volume (kg) per session over time |
 | `get_session_durations` | read | Session duration in minutes with avg/min/max |
 | `get_workout_detail` | read | One workout by id with sets and health data |
-| `list_muscles` | read | Muscle groups available in GymHub |
-| `list_exercises` | read | Exercise catalog grouped by muscle |
+| `list_muscles` | read | Muscle groups, named in the user's language (optional `lang`) |
+| `list_exercises` | read | Exercise catalog grouped by muscle, with localized names (optional `lang`) |
 | `get_exercise_media` | read | Tutorial videos and image of an exercise |
 | `get_my_exercise_requests` | read | Status of the user's catalog requests |
 | `get_goal_progress` | read | Active goals with current vs target value |

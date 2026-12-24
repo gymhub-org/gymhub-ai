@@ -68,12 +68,12 @@ TARGETS = _wrapper_targets()
 DEAD_PARAMS: dict[str, set] = {}
 
 
-def test_there_are_36_tools_28_read_and_8_write():
+def test_there_are_38_tools_30_read_and_8_write():
     tools = _tools()
-    assert len(tools) == 36
+    assert len(tools) == 38
     assert set(tools) == set(TARGETS)
     assert WRITE_TOOLS <= set(tools)
-    assert len(set(tools) - WRITE_TOOLS) == 28
+    assert len(set(tools) - WRITE_TOOLS) == 30
 
 
 def test_every_wrapper_forwards_to_the_function_of_the_same_name():
@@ -157,6 +157,8 @@ def test_every_tool_schema_is_a_flat_object_the_ai_server_can_convert():
 
 SMOKE_ARGS = {
     "get_exercise_history": {"exercise_name": "Press Banca"},
+    "get_exercise_detail": {"exercise_name": "Press Banca"},
+    "search_exercises": {"query": "press"},
     "get_weight_progress": {"exercise_name": "Press Banca"},
     "get_workout_count_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workouts_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},

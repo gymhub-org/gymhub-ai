@@ -7,12 +7,13 @@ compatibility with the server wrappers but are ignored.
 """
 
 import re
+import unicodedata
 import statistics
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import backend_client
-from exercise_resolution import resolve_exercise
+from exercise_resolution import label, lang_param, resolve_exercise
 from set_fields import SET_FIELDS
 
 
@@ -219,7 +220,13 @@ def get_weight_progress(args: dict, user_id: str, db) -> dict:
 
     points = data if isinstance(data, list) else []
     result_data = [{"date": str(p.get("date", ""))[:10], "max_value": p.get("value")} for p in points]
-    return {"exercise": resolved_name, "unit": "kg", "data": result_data}
+    first = points[0] if points else {}
+    return {
+        "exercise": resolved_name,
+        "metric": first.get("metric"),
+        "unit": first.get("unit") or "kg",
+        "data": result_data,
+    }
 
 
 def get_daily_health(args: dict, user_id: str, db) -> dict:
@@ -351,6 +358,8 @@ def get_user_profile(args: dict, user_id: str, db) -> dict:
     return {
         "name": profile.get("name"),
         "height_cm": profile.get("height_cm"),
+        "locale": profile.get("locale"),
+        "health_connected": profile.get("health_connected"),
         "weight_kg": latest.get("weight_kg") if latest else None,
         "body_fat_pct": latest.get("body_fat_pct") if latest else None,
         "weight_date": latest.get("date") if latest else None,
@@ -691,7 +700,7 @@ def generate_workout_plan(args: dict, user_id: str, db) -> dict:
     for focus in focus_groups:
         f = focus.lower()
         exercises_by_muscle[focus] = [
-            ex["name"] for ex in exercises_list
+            label(ex) for ex in exercises_list
             if f in (ex.get("muscle") or {}).get("name", "").lower()
         ]
 
@@ -837,11 +846,16 @@ def get_volume_trend(args: dict, user_id: str, db) -> dict:
     data = backend_client.get("/analytics/volume-trend", {"days": days})
     if backend_client.is_error(data):
         return data
-    sessions = [{"date": str(p.get("date", ""))[:10], "volume": p.get("volume", 0.0)}
+    sessions = [{"date": str(p.get("date", ""))[:10], "volume": p.get("volume", 0.0),
+                 "volume_kind": p.get("volume_kind")}
                 for p in (data if isinstance(data, list) else [])]
     peak = max(sessions, key=lambda s: s["volume"]) if sessions else None
     return {
         "sessions": sessions,
+        "volume_kind_note": (
+            "volume_kind 'load' = sum of reps x weight; 'legacy' = the historical estimate for sessions "
+            "recorded without reps (not comparable with 'load')."
+        ),
         "total_volume": round(sum(s["volume"] for s in sessions), 1),
         "max_session": peak,
         "unit": "kg",
@@ -896,29 +910,122 @@ def get_workout_detail(args: dict, user_id: str, db) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _muscle_labels(lang: dict) -> dict | None:
+    """``{muscle id: name in the user's language}`` and ``None`` when the backend failed."""
+    data = backend_client.get("/muscles", lang or None)
+    if backend_client.is_error(data):
+        return None
+    return {m["id"]: label(m) for m in (data if isinstance(data, list) else []) if m.get("id")}
+
+
 def list_muscles(args: dict, user_id: str, db) -> dict:
-    """Names of the muscle groups available in GymHub."""
-    data = backend_client.get("/muscles")
+    """Names of the muscle groups available in GymHub, in the user's language (or ``lang``)."""
+    lang = lang_param(args.get("lang"))
+    if "error" in lang:
+        return lang
+    data = backend_client.get("/muscles", lang or None)
     if backend_client.is_error(data):
         return data
-    return {"muscles": [m.get("name") for m in (data if isinstance(data, list) else [])]}
+    return {"muscles": [label(m) for m in (data if isinstance(data, list) else [])]}
 
 
 def list_exercises(args: dict, user_id: str, db) -> dict:
-    """Exercise catalog grouped by muscle, optionally filtered by muscle name (partial match)."""
+    """Exercise catalog grouped by muscle, optionally filtered by muscle name (partial match).
+
+    Names come in the user's language (or ``lang``); the muscle filter matches either language.
+    """
+    lang = lang_param(args.get("lang"))
+    if "error" in lang:
+        return lang
     muscle_filter = str(args.get("muscle_name") or "").strip().lower()
-    data = backend_client.get("/exercises")
+    data = backend_client.get("/exercises", lang or None)
     if backend_client.is_error(data):
         return data
+    muscle_names = _muscle_labels(lang) or {}
     by_muscle: dict = {}
     total = 0
     for ex in (data if isinstance(data, list) else []):
-        muscle = ((ex.get("muscle") or {}).get("name")) or "sin músculo"
-        if muscle_filter and muscle_filter not in muscle.lower():
+        stored = (ex.get("muscle") or {}).get("name") or ""
+        shown = muscle_names.get(ex.get("muscle_id")) or stored or "sin músculo"
+        if muscle_filter and muscle_filter not in f"{shown} {stored}".lower():
             continue
-        by_muscle.setdefault(muscle, []).append(ex.get("name"))
+        by_muscle.setdefault(shown, []).append(label(ex))
         total += 1
     return {"by_muscle": by_muscle, "total": total}
+
+
+def get_exercise_detail(args: dict, user_id: str, db) -> dict:
+    """One exercise: tracking type, muscles with their role, library info and instructions."""
+    lang = lang_param(args.get("lang"))
+    if "error" in lang:
+        return lang
+    found = resolve_exercise(args.get("exercise_name"), lang.get("lang"))
+    if "error" in found:
+        return found
+    exercise_id = found["exercise"]["id"]
+    data = backend_client.get(f"/exercises/{quote(str(exercise_id), safe='')}", lang or None)
+    if backend_client.is_error(data):
+        return data
+    return {
+        "exercise": label(data),
+        "tracking_type": data.get("tracking_type"),
+        "muscles": [{"name": label(m), "role": m.get("role")} for m in data.get("muscles") or []],
+        "info": {k: v for k, v in (data.get("info") or {}).items() if v},
+        "instructions": data.get("instructions") or [],
+        "instructions_locale": data.get("instructions_locale"),
+    }
+
+
+MAX_SEARCH_MATCHES = 20
+
+
+def _fold(text) -> str:
+    """Lower case without accents, for matching what a person typed."""
+    return "".join(c for c in unicodedata.normalize("NFD", str(text or "").lower()) if not unicodedata.combining(c))
+
+
+def search_exercises(args: dict, user_id: str, db) -> dict:
+    """Find exercises by text (any language, accents ignored) and/or muscle.
+
+    Returns the resolver's verdict on the text (matched, ambiguous or unknown) and the catalog entries
+    whose name contains it.
+    """
+    lang = lang_param(args.get("lang"))
+    if "error" in lang:
+        return lang
+    query = str(args.get("query") or "").strip()
+    muscle = _fold(str(args.get("muscle") or "").strip())
+    if not query and not muscle:
+        return {"error": "query or muscle is required"}
+
+    result: dict = {}
+    if query:
+        resolved = backend_client.get("/exercises/resolve", {"text": query[:200], **lang})
+        if backend_client.is_error(resolved):
+            return resolved
+        status = resolved.get("status") if isinstance(resolved, dict) else None
+        result["resolution"] = {"status": status}
+        if status == "matched":
+            result["resolution"]["exercise"] = label(resolved.get("exercise") or {})
+        elif status == "ambiguous":
+            result["resolution"]["candidates"] = [label(c) for c in resolved.get("candidates") or []]
+
+    data = backend_client.get("/exercises", lang or None)
+    if backend_client.is_error(data):
+        return data
+    needle = _fold(query)
+    matches = []
+    for ex in (data if isinstance(data, list) else []):
+        muscle_name = (ex.get("muscle") or {}).get("name") or ""
+        names = _fold(f"{label(ex)} {ex.get('name', '')} {ex.get('slug', '')}")
+        if needle and needle not in names:
+            continue
+        if muscle and muscle not in _fold(muscle_name):
+            continue
+        matches.append({"name": label(ex), "muscle": muscle_name or None, "tracking_type": ex.get("tracking_type")})
+    result["total_matches"] = len(matches)
+    result["matches"] = matches[:MAX_SEARCH_MATCHES]
+    return result
 
 
 def get_exercise_media(args: dict, user_id: str, db) -> dict:

@@ -218,19 +218,51 @@ def get_workout_detail(workout_id: str) -> dict:
 
 
 @mcp.tool()
-def list_muscles() -> dict:
-    """Lista los grupos musculares disponibles en GymHub (nombres exactos)."""
-    return read_tools.list_muscles({}, USER_ID, None)
+def list_muscles(lang: Optional[str] = None) -> dict:
+    """Lista los grupos musculares disponibles en GymHub, con el nombre en el idioma del usuario.
+
+    lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.
+    """
+    return read_tools.list_muscles({"lang": lang}, USER_ID, None)
 
 
 @mcp.tool()
-def list_exercises(muscle_name: Optional[str] = None) -> dict:
+def list_exercises(muscle_name: Optional[str] = None, lang: Optional[str] = None) -> dict:
     """Catálogo de ejercicios de GymHub agrupado por músculo.
 
-    muscle_name: filtro opcional por nombre de músculo (búsqueda parcial, sin distinguir mayúsculas).
+    muscle_name: filtro opcional por nombre de músculo (búsqueda parcial, sin distinguir mayúsculas; vale en español o inglés).
+    lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.
     Úsalo antes de recomendar o registrar ejercicios, para usar solo nombres que existen.
     """
-    return read_tools.list_exercises({"muscle_name": muscle_name}, USER_ID, None)
+    return read_tools.list_exercises({"muscle_name": muscle_name, "lang": lang}, USER_ID, None)
+
+
+@mcp.tool()
+def search_exercises(
+    query: Optional[str] = None, muscle: Optional[str] = None, lang: Optional[str] = None
+) -> dict:
+    """Busca ejercicios del catálogo por texto (español o inglés, sin acentos) y/o por músculo.
+
+    query: parte del nombre ('press', 'curl', 'sentadilla'). muscle: nombre del músculo para acotar.
+    lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.
+    Devuelve 'resolution' (el veredicto del texto: matched con el ejercicio, ambiguous con los candidatos,
+    o unknown) y 'matches' (máximo 20, con músculo y tipo de seguimiento; 'total_matches' dice cuántos hay).
+    Úsalo cuando el usuario no recuerda el nombre exacto o pide ideas de ejercicios.
+    """
+    return read_tools.search_exercises({"query": query, "muscle": muscle, "lang": lang}, USER_ID, None)
+
+
+@mcp.tool()
+def get_exercise_detail(exercise_name: str, lang: Optional[str] = None) -> dict:
+    """Ficha de un ejercicio: tipo de seguimiento, músculos (primario/secundario), datos y pasos de ejecución.
+
+    exercise_name: nombre exacto (español o inglés). Si es ambiguo devuelve los candidatos; si no existe, un error.
+    lang: 'es' o 'en' para forzar el idioma; sin él se usa el idioma del perfil.
+    tracking_type dice qué se registra en cada serie (weight_reps, reps, duration, weight_duration, cardio).
+    instructions_locale indica el idioma real de los pasos (inglés si no hay traducción).
+    Para el vídeo o la imagen usa get_exercise_media.
+    """
+    return read_tools.get_exercise_detail({"exercise_name": exercise_name, "lang": lang}, USER_ID, None)
 
 
 @mcp.tool()
