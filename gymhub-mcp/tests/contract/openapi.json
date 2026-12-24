@@ -2745,7 +2745,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "30e18c89c71d7ef880c5c7615dfdb2e78a9372d7"
+    "x-gymhub-backend-commit": "18a574c02f7506baf9ced48de53d04f461ce6420"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4306,6 +4306,7 @@
         ]
       },
       "post": {
+        "deprecated": true,
         "description": "Creates a new exercise.\nThis endpoint is restricted to root users.",
         "operationId": "create_exercise_exercises_post",
         "requestBody": {
@@ -4409,6 +4410,7 @@
     },
     "/exercises/reset-all": {
       "post": {
+        "deprecated": true,
         "description": "Root-only: wipes the catalog (and every set that uses it) plus the root user's own\nworkouts; other users keep their workouts but lose their sets. Resets the sync token.",
         "operationId": "reset_all_data_exercises_reset_all_post",
         "responses": {
@@ -4761,6 +4763,7 @@
     },
     "/exercises/{exercise_id}": {
       "delete": {
+        "deprecated": true,
         "description": "Root-only: deletes an exercise; 409 if any user has sets for it.",
         "operationId": "delete_exercise_exercises__exercise_id__delete",
         "parameters": [
@@ -4883,6 +4886,7 @@
         ]
       },
       "put": {
+        "deprecated": true,
         "description": "Root-only: renames an exercise or moves it to a different muscle group.",
         "operationId": "update_exercise_exercises__exercise_id__put",
         "parameters": [
@@ -5385,6 +5389,7 @@
         ]
       },
       "post": {
+        "deprecated": true,
         "description": "Root-only: creates a new muscle group.",
         "operationId": "create_muscle_muscles_post",
         "requestBody": {
@@ -5432,6 +5437,7 @@
     },
     "/muscles/{muscle_id}": {
       "delete": {
+        "deprecated": true,
         "description": "Root-only: deletes a muscle group and its exercises; 409 if any of them has sets.",
         "operationId": "delete_muscle_muscles__muscle_id__delete",
         "parameters": [
@@ -5476,6 +5482,7 @@
         ]
       },
       "put": {
+        "deprecated": true,
         "description": "Root-only: renames a muscle group.",
         "operationId": "update_muscle_muscles__muscle_id__put",
         "parameters": [
