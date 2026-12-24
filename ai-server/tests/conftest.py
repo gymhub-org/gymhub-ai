@@ -77,7 +77,7 @@ class FakeBackend:
                     "error", request=request,
                     response=httpx.Response(self.history_post_status, request=request),
                 )
-            self.history.append({"role": json["role"], "content": json["content"]})
+            self.history.append({k: json[k] for k in ("role", "content", "cards") if k in json})
             if json["role"] == "user":
                 self.usage_count += 1
             return {"ok": True}

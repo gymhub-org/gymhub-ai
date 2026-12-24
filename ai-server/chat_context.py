@@ -28,9 +28,12 @@ def load_history(token: str) -> list[dict]:
     return _read(token, "/assistant/history", "chat history", [])
 
 
-def save_msg(token: str, role: str, content: str) -> None:
+def save_msg(token: str, role: str, content: str, cards: list[dict] | None = None) -> None:
+    body = {"role": role, "content": content}
+    if cards:
+        body["cards"] = cards
     try:
-        backend_client.post("/assistant/history", token, json={"role": role, "content": content})
+        backend_client.post("/assistant/history", token, json=body)
     except Exception as exc:
         logger.warning("Failed to save chat message: %s", exc)
 
