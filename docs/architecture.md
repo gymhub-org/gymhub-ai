@@ -46,7 +46,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_analytics_summary` | read | KPI comparison: current vs previous period |
 | `get_exercise_frequency` | read | Most-trained exercises by session count |
 | `get_exercise_detail` | read | One exercise: tracking type, muscles with role, library info, instructions (`GET /exercises/{id}`, optional `lang`) |
-| `search_exercises` | read | Catalog search by text and/or muscle: the resolver's verdict plus up to 20 name matches (accent-insensitive, any language) |
+| `search_exercises` | read | Catalog search (`GET /exercises/search`) by name or alias and/or muscle and equipment: up to 20 hits with localized name, tracking type and matched alias, plus the total |
 | `get_exercise_history` | read | Time-series of sets for one exercise: one row per set (`set_number`, `reps`, `weight_kg`, `duration_s`, `distance_m`; legacy rows `value` + `measurement`) plus the exercise's `metric` / `unit` |
 | `get_weight_progress` | read | Daily max weight trend for one exercise |
 | `get_daily_health` | read | Daily activity from Google Health (steps, calories, AZM) |

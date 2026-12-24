@@ -999,6 +999,148 @@
         "title": "ExerciseResolution",
         "type": "object"
       },
+      "ExerciseSearchHit": {
+        "description": "One result of ``GET /exercises/search``.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name in the request locale",
+            "title": "Display Name"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Library equipment code, if any",
+            "title": "Equipment"
+          },
+          "id": {
+            "description": "Unique identifier of the exercise",
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name or alias that matched, when it is not display_name",
+            "title": "Matched Name"
+          },
+          "muscle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Muscle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details of the associated muscle group"
+          },
+          "muscle_id": {
+            "description": "ID of the muscle group this exercise targets",
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the exercise (e.g., 'Press Banca')",
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable identifier, never shown",
+            "title": "Slug"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'active' or 'pending' (pending is visible to root only)",
+            "title": "Status"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_id",
+          "id"
+        ],
+        "title": "ExerciseSearchHit",
+        "type": "object"
+      },
+      "ExerciseSearchPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSearchHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "description": "All matches, not only this page",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ExerciseSearchPage",
+        "type": "object"
+      },
       "ExerciseSet": {
         "description": "Schema for returning exercise set details: the set-model fields and the legacy pair.",
         "properties": {
@@ -2603,7 +2745,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "c711fb0bba43d89047850f574bcd85af5ab44fc9"
+    "x-gymhub-backend-commit": "30e18c89c71d7ef880c5c7615dfdb2e78a9372d7"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4389,6 +4531,150 @@
           }
         ],
         "summary": "Resolve Exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/search": {
+      "get": {
+        "description": "Search the catalog by name or alias (any language; the request locale ranks first).\n\nAccent- and case-insensitive; every word must match. Filter by primary ``muscle`` and ``equipment``.\n``pending`` exercises are returned to root only. Pure read.",
+        "operationId": "search_exercises_exercises_search_get",
+        "parameters": [
+          {
+            "description": "Words of a name or alias, any language; empty browses",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Words of a name or alias, any language; empty browses",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Muscle id or name",
+            "in": "query",
+            "name": "muscle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Muscle id or name",
+              "title": "Muscle"
+            }
+          },
+          {
+            "description": "Library equipment code, e.g. barbell",
+            "in": "query",
+            "name": "equipment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Library equipment code, e.g. barbell",
+              "title": "Equipment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseSearchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Exercises",
         "tags": [
           "exercises"
         ]

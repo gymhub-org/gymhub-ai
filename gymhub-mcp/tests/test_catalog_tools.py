@@ -86,57 +86,73 @@ def test_detail_passes_a_backend_error_on(fake):
     assert read_tools.get_exercise_detail({"exercise_name": "Bench Press"}, "u", None)["error"] == "backend HTTP 404"
 
 
-# --- search_exercises -------------------------------------------------------
+# --- search_exercises (GET /exercises/search) ---------------------------------
 
-def _search(fake, query, **extra):
-    fake.set(RESOLVE, extra.pop("resolution", unknown()))
-    fake.set("/exercises", CATALOG)
-    return read_tools.search_exercises({"query": query, **extra}, "u", None)
+SEARCH = "/exercises/search"
 
 
-def test_search_finds_by_display_name_stored_name_and_without_accents(fake):
-    assert [m["name"] for m in _search(fake, "bench")["matches"]] == ["Bench Press"]
-    assert [m["name"] for m in _search(fake, "BANCA")["matches"]] == ["Bench Press"]
-    assert [m["name"] for m in _search(fake, "bíceps")["matches"]] == ["Biceps Curl"]
+def _hit(ex, **extra):
+    return {**ex, "status": "active", "equipment": None, "matched_name": None, **extra}
 
 
-def test_search_results_carry_muscle_and_tracking_type(fake):
-    assert _search(fake, "plank")["matches"] == [{"name": "Plank", "muscle": "abdomen", "tracking_type": "duration"}]
+def _page(*hits, total=None):
+    return {"items": list(hits), "total": len(hits) if total is None else total, "limit": 20, "offset": 0}
 
 
-def test_search_reports_what_the_resolver_made_of_the_text(fake):
-    out = _search(fake, "bench press", resolution=matched(BENCH))
-    assert out["resolution"] == {"status": "matched", "exercise": "Bench Press"}
-    out = _search(fake, "curl", resolution=ambiguous(CURL, BENCH))
-    assert out["resolution"]["status"] == "ambiguous"
-    assert out["resolution"]["candidates"] == ["Biceps Curl", "Bench Press"]
-    assert _search(fake, "nothing")["resolution"] == {"status": "unknown"}
+def test_search_returns_the_names_muscle_and_tracking_type_of_each_hit(fake):
+    fake.set(SEARCH, _page(_hit(BENCH, equipment="barbell", matched_name="Press Banca"), _hit(PLANK)))
+    out = read_tools.search_exercises({"query": "press"}, "u", None)
+    assert out["total_matches"] == 2
+    assert out["matches"] == [
+        {"name": "Bench Press", "muscle": "pecho", "tracking_type": "weight_reps", "equipment": "barbell",
+         "matched_name": "Press Banca"},
+        {"name": "Plank", "muscle": "abdomen", "tracking_type": "duration"},
+    ]
 
 
-def test_search_by_muscle_keeps_that_muscle_only(fake):
-    out = _search(fake, "", muscle="abdomen")
-    assert [m["name"] for m in out["matches"]] == ["Plank"]
+def test_search_sends_the_words_muscle_equipment_and_a_limit(fake):
+    fake.set(SEARCH, _page())
+    read_tools.search_exercises({"query": " bench ", "muscle": "pecho", "equipment": "barbell"}, "u", None)
+    assert _params(fake, SEARCH)[0] == {"q": "bench", "muscle": "pecho", "equipment": "barbell", "limit": 20}
 
 
-def test_search_passes_lang_to_both_calls(fake):
-    _search(fake, "bench", lang="es")
-    assert _params(fake, RESOLVE)[0]["lang"] == "es" and _params(fake, "/exercises")[0] == {"lang": "es"}
+def test_search_without_filters_browses_nothing_and_asks_for_one(fake):
+    out = read_tools.search_exercises({"query": "  "}, "u", None)
+    assert "error" in out and not fake.calls
 
 
-def test_search_needs_a_query_or_a_muscle(fake):
-    assert "error" in read_tools.search_exercises({"query": "  "}, "u", None)
+def test_search_by_muscle_alone_is_allowed(fake):
+    fake.set(SEARCH, _page(_hit(PLANK)))
+    assert read_tools.search_exercises({"muscle": "abdomen"}, "u", None)["total_matches"] == 1
+    assert _params(fake, SEARCH)[0] == {"q": "", "muscle": "abdomen", "limit": 20}
+
+
+def test_search_passes_lang_and_leaves_it_out_otherwise(fake):
+    fake.set(SEARCH, _page())
+    read_tools.search_exercises({"query": "x", "lang": "EN"}, "u", None)
+    read_tools.search_exercises({"query": "x"}, "u", None)
+    first, second = _params(fake, SEARCH)
+    assert first["lang"] == "en" and "lang" not in second
+
+
+def test_search_rejects_an_unsupported_lang_without_calling_the_backend(fake):
+    assert "error" in read_tools.search_exercises({"query": "x", "lang": "fr"}, "u", None)
     assert not fake.calls
 
 
-def test_search_caps_the_matches_and_says_how_many_there_are(fake):
-    fake.set(RESOLVE, unknown())
-    fake.set("/exercises", [entry(f"e{i}", f"Remo {i}", muscle="espalda") for i in range(30)])
+def test_search_says_when_there_are_more_matches_than_shown(fake):
+    fake.set(SEARCH, _page(*[_hit(entry(f"e{i}", f"Remo {i}", muscle="espalda")) for i in range(20)], total=57))
     out = read_tools.search_exercises({"query": "remo"}, "u", None)
-    assert len(out["matches"]) == 20 and out["total_matches"] == 30
+    assert len(out["matches"]) == 20 and out["total_matches"] == 57 and out["more_available"] is True
+
+
+def test_search_with_no_hits_is_an_empty_answer_not_an_error(fake):
+    fake.set(SEARCH, _page())
+    assert read_tools.search_exercises({"query": "zzz"}, "u", None) == {"matches": [], "total_matches": 0}
 
 
 def test_search_passes_a_backend_error_on(fake):
-    fake.set(RESOLVE, {"error": "backend HTTP 500", "detail": "boom"})
+    fake.set(SEARCH, {"error": "backend HTTP 500", "detail": "boom"})
     assert read_tools.search_exercises({"query": "x"}, "u", None)["error"] == "backend HTTP 500"
 
 

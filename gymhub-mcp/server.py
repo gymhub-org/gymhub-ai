@@ -239,17 +239,22 @@ def list_exercises(muscle_name: Optional[str] = None, lang: Optional[str] = None
 
 @mcp.tool()
 def search_exercises(
-    query: Optional[str] = None, muscle: Optional[str] = None, lang: Optional[str] = None
+    query: Optional[str] = None,
+    muscle: Optional[str] = None,
+    equipment: Optional[str] = None,
+    lang: Optional[str] = None,
 ) -> dict:
-    """Busca ejercicios del catálogo por texto (español o inglés, sin acentos) y/o por músculo.
+    """Busca ejercicios del catálogo por nombre o alias (español o inglés, sin acentos ni mayúsculas).
 
-    query: parte del nombre ('press', 'curl', 'sentadilla'). muscle: nombre del músculo para acotar.
+    query: palabras del nombre ('press banca', 'curl', 'sentadilla'); deben aparecer todas.
+    muscle: nombre o id del músculo principal para acotar. equipment: código de material, e.g. 'barbell', 'dumbbell'.
     lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.
-    Devuelve 'resolution' (el veredicto del texto: matched con el ejercicio, ambiguous con los candidatos,
-    o unknown) y 'matches' (máximo 20, con músculo y tipo de seguimiento; 'total_matches' dice cuántos hay).
-    Úsalo cuando el usuario no recuerda el nombre exacto o pide ideas de ejercicios.
+    Devuelve 'matches' (máximo 20, con músculo, tipo de seguimiento y el alias que coincidió) y 'total_matches';
+    si 'more_available' es true, afina la búsqueda. Úsalo cuando el usuario no recuerda el nombre exacto o pide ideas.
     """
-    return read_tools.search_exercises({"query": query, "muscle": muscle, "lang": lang}, USER_ID, None)
+    return read_tools.search_exercises(
+        {"query": query, "muscle": muscle, "equipment": equipment, "lang": lang}, USER_ID, None
+    )
 
 
 @mcp.tool()

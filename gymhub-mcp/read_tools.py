@@ -7,7 +7,6 @@ compatibility with the server wrappers but are ignored.
 """
 
 import re
-import unicodedata
 import statistics
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
@@ -979,52 +978,43 @@ def get_exercise_detail(args: dict, user_id: str, db) -> dict:
 MAX_SEARCH_MATCHES = 20
 
 
-def _fold(text) -> str:
-    """Lower case without accents, for matching what a person typed."""
-    return "".join(c for c in unicodedata.normalize("NFD", str(text or "").lower()) if not unicodedata.combining(c))
-
-
 def search_exercises(args: dict, user_id: str, db) -> dict:
-    """Find exercises by text (any language, accents ignored) and/or muscle.
+    """Search the catalog by name or alias (any language, accents ignored) and/or filter by muscle or equipment.
 
-    Returns the resolver's verdict on the text (matched, ambiguous or unknown) and the catalog entries
-    whose name contains it.
+    Calls ``GET /exercises/search``: every word of the text must match a name or alias of the exercise;
+    names come in the user's language (or ``lang``).
     """
     lang = lang_param(args.get("lang"))
     if "error" in lang:
         return lang
     query = str(args.get("query") or "").strip()
-    muscle = _fold(str(args.get("muscle") or "").strip())
-    if not query and not muscle:
-        return {"error": "query or muscle is required"}
+    muscle = str(args.get("muscle") or "").strip()
+    equipment = str(args.get("equipment") or "").strip()
+    if not (query or muscle or equipment):
+        return {"error": "query, muscle or equipment is required"}
 
-    result: dict = {}
-    if query:
-        resolved = backend_client.get("/exercises/resolve", {"text": query[:200], **lang})
-        if backend_client.is_error(resolved):
-            return resolved
-        status = resolved.get("status") if isinstance(resolved, dict) else None
-        result["resolution"] = {"status": status}
-        if status == "matched":
-            result["resolution"]["exercise"] = label(resolved.get("exercise") or {})
-        elif status == "ambiguous":
-            result["resolution"]["candidates"] = [label(c) for c in resolved.get("candidates") or []]
-
-    data = backend_client.get("/exercises", lang or None)
+    params: dict = {"q": query[:200], "limit": MAX_SEARCH_MATCHES, **lang}
+    if muscle:
+        params["muscle"] = muscle
+    if equipment:
+        params["equipment"] = equipment[:50]
+    data = backend_client.get("/exercises/search", params)
     if backend_client.is_error(data):
         return data
-    needle = _fold(query)
+
+    page = data if isinstance(data, dict) else {}
     matches = []
-    for ex in (data if isinstance(data, list) else []):
-        muscle_name = (ex.get("muscle") or {}).get("name") or ""
-        names = _fold(f"{label(ex)} {ex.get('name', '')} {ex.get('slug', '')}")
-        if needle and needle not in names:
-            continue
-        if muscle and muscle not in _fold(muscle_name):
-            continue
-        matches.append({"name": label(ex), "muscle": muscle_name or None, "tracking_type": ex.get("tracking_type")})
-    result["total_matches"] = len(matches)
-    result["matches"] = matches[:MAX_SEARCH_MATCHES]
+    for hit in page.get("items") or []:
+        item = {"name": label(hit), "muscle": (hit.get("muscle") or {}).get("name"),
+                "tracking_type": hit.get("tracking_type")}
+        for key in ("equipment", "matched_name"):
+            if hit.get(key):
+                item[key] = hit[key]
+        matches.append({k: v for k, v in item.items() if v is not None})
+    total = page.get("total", len(matches))
+    result = {"matches": matches, "total_matches": total}
+    if total > len(matches):
+        result["more_available"] = True
     return result
 
 

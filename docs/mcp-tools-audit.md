@@ -3,7 +3,7 @@
 Which `gymhub-backend` endpoints the assistant (the `gymhub-mcp` tools, and the AI chat itself) covers, which
 it should cover, and which tools use outdated contracts.
 
-- Backend read: `origin/main` at `c711fb0` (OpenAPI snapshot `gymhub-mcp/tests/contract/openapi.json`).
+- Backend read: `origin/main` at `30e18c8` (the table below was drawn at `c711fb0`; `/exercises/search` is the only endpoint added since) (OpenAPI snapshot `gymhub-mcp/tests/contract/openapi.json`, taken from `30e18c8`).
 - Spec: `gymhub-dotgithub/docs/new-implementations/exercise-catalog.md` (sections 2.3, 2.5, phases 4b, 4c, 6).
 - "Should" means: useful to a user chatting with a fitness assistant, safe without a screen, and not an
   admin or account-setup action. Root-only endpoints never go to the chat.
@@ -49,7 +49,7 @@ Legend: **Covered** (a tool exists), **Added** (missing and sensible, implemente
 | `GET /exercises` | `list_exercises` | Covered; outdated (section 2) |
 | `GET /exercises/resolve` | every tool that takes an exercise name | Covered |
 | `GET /exercises/{id}` | none | **Added: `get_exercise_detail`** (muscles with roles, info, instructions, tracking type) |
-| catalog search (spec 4c) | none | **Added: `search_exercises`** (see section 4) |
+| `GET /exercises/search` | none | **Added: `search_exercises`** (see section 4) |
 | `GET /exercises/{id}/media` | `get_exercise_media` | Covered |
 | `GET /exercises/unique` | none | No: legacy duplicate of the list |
 | `GET /exercises/pending` | none | No: root-only (approve or merge Calendar names) |
@@ -105,12 +105,12 @@ Legend: **Covered** (a tool exists), **Added** (missing and sensible, implemente
 
 ## 4. Planned for the catalog phases
 
-- **4c (search).** The spec gives no new endpoint: search "goes through `/exercises/resolve` and the existing
-  filter". `search_exercises(query, muscle?, lang?)` does exactly that: the resolver's verdict (matched,
-  ambiguous or unknown) plus a case- and accent-insensitive match of the query over the names of `GET /exercises`,
-  with `display_name`, tracking type and muscle. If the backend later adds a search endpoint, only
-  `read_tools.search_exercises` changes.
+- **4c (search).** Merged in the backend as `GET /exercises/search` (`30e18c8`: every word must match a name or alias,
+  accent- and case-insensitive; filters `muscle` (id or name) and `equipment`; the request locale ranks first).
+  `search_exercises(query, muscle?, equipment?, lang?)` calls it with a limit of 20 and returns the hits with
+  `display_name`, muscle, tracking type and the alias that matched, plus `total_matches` and `more_available`.
 - **4b (Spanish translations).** No tool change: names arrive as `display_name` and instructions as
-  `instructions_locale`; the tools already report both. When 4a imports the library, `list_exercises` grows from
+  `instructions_locale`; the tools already report both, and `lang` is only an override: the backend already ranks and
+  translates by `?lang=`, then the user's locale. When 4a imports the library, `list_exercises` grows from
   about 100 to about 800 entries; if that proves too large for the model, group-only output (counts per muscle)
   is the fallback.
