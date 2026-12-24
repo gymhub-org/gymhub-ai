@@ -193,7 +193,7 @@ async def test_the_mcp_subprocess_gets_the_user_token_and_no_server_secrets(stac
     stack.install(FakeGemini([Turn(chunk(text("ok")))]))
     await stack.run()
     env = stack.spawned["params"].env
-    assert env["GYMHUB_TOKEN"] == "jwt-1" and env["GYMHUB_USER_ID"] == "user-1"
+    assert env["GYMHUB_TOKEN"] == "jwt-1" and "GYMHUB_USER_ID" not in env
     assert "GEMINI_API_KEY" not in env and "SECRET_KEY" not in env
 
 

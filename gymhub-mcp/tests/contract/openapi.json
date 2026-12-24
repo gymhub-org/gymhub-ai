@@ -94,6 +94,208 @@
         "title": "AnalyticsSummary",
         "type": "object"
       },
+      "CalendarCreated": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "summary"
+        ],
+        "title": "CalendarCreated",
+        "type": "object"
+      },
+      "CalendarOption": {
+        "description": "A Google Calendar the user can choose to sync to.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "primary": {
+            "default": false,
+            "title": "Primary",
+            "type": "boolean"
+          },
+          "selected": {
+            "default": false,
+            "title": "Selected",
+            "type": "boolean"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "summary"
+        ],
+        "title": "CalendarOption",
+        "type": "object"
+      },
+      "CalendarSelected": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "selected_calendar_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Calendar Id"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "CalendarSelected",
+        "type": "object"
+      },
+      "CalendarSyncResult": {
+        "properties": {
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "correlation_id"
+        ],
+        "title": "CalendarSyncResult",
+        "type": "object"
+      },
+      "CardioCalendarSyncResult": {
+        "properties": {
+          "already_synced": {
+            "title": "Already Synced",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "synced": {
+            "title": "Synced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "synced",
+          "failed",
+          "already_synced"
+        ],
+        "title": "CardioCalendarSyncResult",
+        "type": "object"
+      },
+      "CardioPendingWorkout": {
+        "description": "A health-provider cardio workout not yet pushed to Google Calendar.",
+        "properties": {
+          "activity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Name"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calories"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "heart_rate_avg": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heart Rate Avg"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "start_time",
+          "end_time"
+        ],
+        "title": "CardioPendingWorkout",
+        "type": "object"
+      },
       "ChatMemoryCreate": {
         "description": "Payload to upsert a memory fact (by key) for the current user.",
         "properties": {
@@ -559,10 +761,34 @@
             "title": "Count",
             "type": "integer"
           },
+          "exercise_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exercise name in the request locale",
+            "title": "Exercise Display Name"
+          },
           "exercise_name": {
             "description": "Name of the exercise",
             "title": "Exercise Name",
             "type": "string"
+          },
+          "muscle_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Muscle name in the request locale",
+            "title": "Muscle Display Name"
           },
           "muscle_name": {
             "description": "Name of the muscle group targeted",
@@ -713,6 +939,68 @@
           "role"
         ],
         "title": "ExerciseMuscleRole",
+        "type": "object"
+      },
+      "ExerciseNamed": {
+        "description": "An exercise inside a workout, with names in the request locale next to the stored ones.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name in the request locale",
+            "title": "Display Name"
+          },
+          "id": {
+            "description": "Unique identifier of the exercise",
+            "title": "Id",
+            "type": "string"
+          },
+          "muscle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MuscleNamed"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details of the associated muscle group"
+          },
+          "muscle_id": {
+            "description": "ID of the muscle group this exercise targets",
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the exercise (e.g., 'Press Banca')",
+            "title": "Name",
+            "type": "string"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_id",
+          "id"
+        ],
+        "title": "ExerciseNamed",
         "type": "object"
       },
       "ExerciseRequestCreate": {
@@ -1169,7 +1457,7 @@
           "exercise": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Exercise"
+                "$ref": "#/components/schemas/ExerciseNamed"
               },
               {
                 "type": "null"
@@ -1466,6 +1754,24 @@
         "title": "GoogleAuthRequest",
         "type": "object"
       },
+      "GpsFlagsResult": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "checked"
+        ],
+        "title": "GpsFlagsResult",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1741,6 +2047,92 @@
         "title": "HealthData",
         "type": "object"
       },
+      "HealthMetricsSyncResult": {
+        "properties": {
+          "days_synced": {
+            "title": "Days Synced",
+            "type": "integer"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "from_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Date"
+          },
+          "sleep_synced": {
+            "title": "Sleep Synced",
+            "type": "integer"
+          },
+          "to_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Date"
+          }
+        },
+        "required": [
+          "sleep_synced",
+          "days_synced"
+        ],
+        "title": "HealthMetricsSyncResult",
+        "type": "object"
+      },
+      "HealthSyncStatus": {
+        "properties": {
+          "has_data": {
+            "title": "Has Data",
+            "type": "boolean"
+          },
+          "last_daily_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Daily Date"
+          },
+          "last_sleep_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sleep Date"
+          }
+        },
+        "required": [
+          "has_data"
+        ],
+        "title": "HealthSyncStatus",
+        "type": "object"
+      },
       "MaxLift": {
         "description": "Schema for maximum lift records.",
         "properties": {
@@ -1748,6 +2140,18 @@
             "format": "date-time",
             "title": "Date",
             "type": "string"
+          },
+          "exercise_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exercise name in the request locale",
+            "title": "Exercise Display Name"
           },
           "exercise_id": {
             "title": "Exercise Id",
@@ -1770,6 +2174,18 @@
             "title": "Metric",
             "type": "string"
           },
+          "muscle_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Muscle name in the request locale",
+            "title": "Muscle Display Name"
+          },
           "muscle_name": {
             "title": "Muscle Name",
             "type": "string"
@@ -1784,6 +2200,19 @@
           "date"
         ],
         "title": "MaxLift",
+        "type": "object"
+      },
+      "MessageOut": {
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "MessageOut",
         "type": "object"
       },
       "Muscle": {
@@ -1813,6 +2242,18 @@
           "muscle": {
             "title": "Muscle",
             "type": "string"
+          },
+          "muscle_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Muscle name in the request locale",
+            "title": "Muscle Display Name"
           },
           "sets": {
             "default": 0,
@@ -1896,6 +2337,39 @@
         "title": "MuscleEntry",
         "type": "object"
       },
+      "MuscleNamed": {
+        "description": "A muscle inside a workout: ``name`` stays the stored name, ``display_name`` is in the request locale.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name in the request locale",
+            "title": "Display Name"
+          },
+          "id": {
+            "description": "Unique identifier of the muscle group",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the muscle group (e.g., 'pecho', 'hombro')",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "MuscleNamed",
+        "type": "object"
+      },
       "MuscleUpdate": {
         "description": "Schema for renaming a muscle group.",
         "properties": {
@@ -1957,6 +2431,63 @@
           "users"
         ],
         "title": "PendingExercise",
+        "type": "object"
+      },
+      "ReformatAllResult": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated",
+          "failed",
+          "total"
+        ],
+        "title": "ReformatAllResult",
+        "type": "object"
+      },
+      "ReformatLastResult": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "failed_workouts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Failed Workouts",
+            "type": "array"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          },
+          "updated_workouts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Updated Workouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "updated",
+          "failed",
+          "updated_workouts",
+          "failed_workouts"
+        ],
+        "title": "ReformatLastResult",
         "type": "object"
       },
       "ServerSyncStage": {
@@ -2745,7 +3276,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "18a574c02f7506baf9ced48de53d04f461ce6420"
+    "x-gymhub-backend-commit": "413c944075874fd8726196d8daf493376b05dea6"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4686,6 +5217,24 @@
       "post": {
         "description": "Merge multiple exercises into one standard name.\nExpects data: {\n    \"standard_name\": \"Press de Banca\",\n    \"exercise_ids_to_merge\": [\"uuid-1\", \"uuid-2\"],\n    \"muscle_id\": \"uuid-muscle\"\n}",
         "operationId": "standardize_exercises_exercises_standardize_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5260,9 +5809,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Sync Health Data Health Sync Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthMetricsSyncResult"
                 }
               }
             },
@@ -5299,9 +5846,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Sync Status Health Sync Status Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/HealthSyncStatus"
                 }
               }
             },
@@ -5880,8 +6425,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/CalendarOption"
                   },
                   "title": "Response List Calendars Workouts Calendars Get",
                   "type": "array"
@@ -5912,8 +6456,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/CardioPendingWorkout"
                   },
                   "title": "Response List Cardio Pending Workouts Cardio Pending Get",
                   "type": "array"
@@ -5956,9 +6499,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Calendar Workouts Create Calendar Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CalendarCreated"
                 }
               }
             },
@@ -6046,9 +6587,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reformat All Events Workouts Reformat All Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ReformatAllResult"
                 }
               }
             },
@@ -6086,9 +6625,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reformat Last N Events Workouts Reformat Last  N  Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ReformatLastResult"
                 }
               }
             },
@@ -6136,9 +6673,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Set Calendar Workouts Set Calendar Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CalendarSelected"
                 }
               }
             },
@@ -6193,9 +6728,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Sync All From Calendar Workouts Sync All Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CalendarSyncResult"
                 }
               }
             },
@@ -6242,9 +6775,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Sync Cardio To Calendar Workouts Sync Cardio To Calendar Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/CardioCalendarSyncResult"
                 }
               }
             },
@@ -6281,9 +6812,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Sync Gps Flags Workouts Sync Gps Flags Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/GpsFlagsResult"
                 }
               }
             },
@@ -6595,9 +7124,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Delete Workout Workouts  Workout Id  Delete",
-                  "type": "object"
+                  "$ref": "#/components/schemas/MessageOut"
                 }
               }
             },

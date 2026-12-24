@@ -55,7 +55,6 @@ def build_mcp_env(user: AuthUser) -> dict[str, str]:
     """Explicit minimal environment for the MCP subprocess (no server secrets)."""
     env = {k: os.environ[k] for k in _MCP_INHERITED_ENV if k in os.environ}
     env.update({
-        "GYMHUB_USER_ID": user.id,
         "GYMHUB_TOKEN": user.token,
         "BACKEND_URL": os.getenv("BACKEND_URL", settings.DEFAULT_BACKEND_URL),
         "AI_URL": settings.ai_url_for_mcp(),

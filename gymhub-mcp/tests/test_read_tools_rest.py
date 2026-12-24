@@ -69,7 +69,8 @@ def test_muscle_balance_empty(fake):
 
 def test_pending_cardio_lists(fake):
     fake.set("/workouts/cardio-pending", [
-        {"log_id": "1", "activity_name": "Run", "date": "2026-06-15 08:00", "duration_min": 30.0},
+        {"id": "1", "title": "Run", "activity_name": "Run", "start_time": "2026-06-15T08:00:00",
+         "end_time": "2026-06-15T08:30:00", "duration_ms": 1800000},
     ])
     out = read_tools.get_pending_cardio({})
     assert fake.calls_for("/workouts/cardio-pending")

@@ -10,10 +10,8 @@ def test_backend_url_default_and_trailing_slash(monkeypatch):
     assert settings.backend_url() == "http://backend:8000"
 
 
-def test_token_and_user_id_come_from_the_environment(monkeypatch):
+def test_token_comes_from_the_environment(monkeypatch):
     monkeypatch.setenv("GYMHUB_TOKEN", "tok")
-    monkeypatch.setenv("GYMHUB_USER_ID", "u-1")
-    assert (settings.gymhub_token(), settings.gymhub_user_id()) == ("tok", "u-1")
+    assert settings.gymhub_token() == "tok"
     monkeypatch.delenv("GYMHUB_TOKEN")
-    monkeypatch.delenv("GYMHUB_USER_ID")
-    assert (settings.gymhub_token(), settings.gymhub_user_id()) == ("", "")
+    assert settings.gymhub_token() == ""

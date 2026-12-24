@@ -8,7 +8,7 @@ import pytest
 
 import read_tools
 import write_tools
-from contract_support import CONTRACT, UNTYPED_RESPONSES, ContractViolation, is_error_envelope
+from contract_support import CONTRACT, ContractViolation, is_error_envelope
 
 # --------------------------------------------------------------------------
 # The snapshot
@@ -39,16 +39,6 @@ def test_a_trailing_slash_is_a_different_route():
 def test_the_sample_of_every_response_is_valid(op):
     """Self-check of the sample generator: what the fake answers by default is valid."""
     op.check_response(op.default_response())
-
-
-@pytest.mark.parametrize("key", sorted(UNTYPED_RESPONSES))
-def test_hand_written_response_shapes_are_removed_once_the_backend_types_them(key):
-    """UNTYPED_RESPONSES only covers routes the backend declares without a schema."""
-    method, template = key
-    op = next(o for o in CONTRACT.operations if (o.method, o.template) == key)
-    raw = op.raw["responses"]["200"]["content"]["application/json"]["schema"]
-    typed = "$ref" in raw or "$ref" in raw.get("items", {}) or "properties" in raw
-    assert not typed, f"{method} {template} now has a response model: delete its UNTYPED_RESPONSES entry"
 
 
 # --------------------------------------------------------------------------
