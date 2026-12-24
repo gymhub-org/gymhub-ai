@@ -7,10 +7,11 @@ access here keeps validation and business rules in the backend and makes the
 tools trivial to test (only this module talks to the network).
 """
 
-import os
 from urllib.parse import urlparse, urljoin
 
 import httpx
+
+import settings
 
 DEFAULT_TIMEOUT = 30.0
 
@@ -52,11 +53,11 @@ def _health_error(exc: "httpx.HTTPStatusError") -> dict | None:
 
 
 def _base_url() -> str:
-    return os.environ.get("BACKEND_URL", "http://localhost:8000").rstrip("/")
+    return settings.backend_url()
 
 
 def _headers() -> dict:
-    return {"Authorization": f"Bearer {os.environ.get('GYMHUB_TOKEN', '')}"}
+    return {"Authorization": f"Bearer {settings.gymhub_token()}"}
 
 
 def _request(method: str, path: str, *, params: dict | None = None, json: dict | None = None,

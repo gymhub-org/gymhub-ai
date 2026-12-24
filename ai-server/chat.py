@@ -1,10 +1,8 @@
 import asyncio
 import json
 import logging
-import os
 import sys
 import weakref
-from pathlib import Path
 from typing import AsyncIterator
 
 import httpx
@@ -17,6 +15,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from pydantic import BaseModel
 
 import backend_client
+import settings
 from auth import AuthUser, get_current_user
 from chat_context import (
     get_usage as _get_usage,
@@ -36,16 +35,14 @@ from mcp_bridge import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+MODEL = settings.gemini_model()
 # Max model⇄tool round-trips before giving up. A complex question can chain
 # many tool calls (one per metric), so this is intentionally generous: it must
 # leave the model plenty of turns to gather data across many tools before
 # writing its final answer. The no-tools fallback below still guarantees a
 # reply if the cap is ever reached.
 MAX_TOOL_ITERATIONS = 50
-MCP_SERVER_PATH = Path(
-    os.getenv("MCP_SERVER_PATH", str(Path(__file__).parent.parent / "gymhub-mcp" / "server.py"))
-).resolve()
+MCP_SERVER_PATH = settings.mcp_server_path()
 
 _gemini_client: genai.Client | None = None
 
@@ -53,7 +50,7 @@ _gemini_client: genai.Client | None = None
 def _get_client() -> genai.Client:
     global _gemini_client
     if _gemini_client is None:
-        _gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY", ""))
+        _gemini_client = genai.Client(api_key=settings.gemini_api_key())
     return _gemini_client
 
 
@@ -372,7 +369,7 @@ async def chat(
             status_code=422, detail=f"El mensaje supera los {MAX_MESSAGE_CHARS} caracteres"
         )
 
-    if not os.getenv("GEMINI_API_KEY"):
+    if not settings.gemini_api_key():
         raise HTTPException(status_code=503, detail="AI assistant not configured — set GEMINI_API_KEY")
 
     # Check the allowance and count the message under one lock, before streaming, so

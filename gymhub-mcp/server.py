@@ -1,18 +1,18 @@
 """GymHub MCP Server — exposes 36 tools (28 read + 8 write) over stdio."""
 
-import os
 from typing import Optional
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
 import read_tools
+import settings
 import write_tools
 
 load_dotenv()
 
-USER_ID: str = os.environ.get("GYMHUB_USER_ID", "")
-TOKEN: str = os.environ.get("GYMHUB_TOKEN", "")
+USER_ID: str = settings.gymhub_user_id()
+TOKEN: str = settings.gymhub_token()
 
 mcp = FastMCP("gymhub-mcp")
 

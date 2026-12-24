@@ -4,6 +4,7 @@ import os
 
 from google.genai import types as genai_types
 
+import settings
 from auth import AuthUser
 
 
@@ -56,11 +57,7 @@ def build_mcp_env(user: AuthUser) -> dict[str, str]:
     env.update({
         "GYMHUB_USER_ID": user.id,
         "GYMHUB_TOKEN": user.token,
-        "BACKEND_URL": os.getenv("BACKEND_URL", "http://localhost:8000"),
-        "AI_URL": (
-            os.getenv("AI_URL")
-            or os.getenv("AI_SERVER_URL")  # deprecated name, kept for one release
-            or f"http://localhost:{os.getenv('PORT', '8001')}"
-        ),
+        "BACKEND_URL": os.getenv("BACKEND_URL", settings.DEFAULT_BACKEND_URL),
+        "AI_URL": settings.ai_url_for_mcp(),
     })
     return env

@@ -7,16 +7,17 @@ since the AI server handles many users). Centralizing access here keeps the
 business rules and validation in the backend.
 """
 
-import os
 from urllib.parse import urljoin, urlparse
 
 import httpx
+
+import settings
 
 DEFAULT_TIMEOUT = 30.0
 
 
 def _base_url() -> str:
-    return os.environ.get("BACKEND_URL", "http://localhost:8000").rstrip("/")
+    return settings.backend_url()
 
 
 def _headers(token: str) -> dict:

@@ -1,10 +1,10 @@
 """Write tools — call the GymHub backend API via backend_client."""
 
-import os
 
 import httpx
 
 import backend_client
+import settings
 from exercise_resolution import resolve_exercise
 from set_fields import build_set, check_for_type, describe_set, resend_stored_set
 
@@ -144,14 +144,9 @@ def sync_health_to_workout(args: dict, token: str) -> dict:
     }
 
 
-def _ai_url() -> str:
-    """AI server base URL: AI_URL, else the deprecated AI_SERVER_URL, else the dev default."""
-    return os.environ.get("AI_URL") or os.environ.get("AI_SERVER_URL") or "http://localhost:8001"
-
-
 def save_memory(args: dict, token: str) -> dict:
     """Save a memory fact for the current user via the ai-server."""
-    ai_url = _ai_url()
+    ai_url = settings.ai_url()
     try:
         r = httpx.post(
             f"{ai_url}/chat/memory",
@@ -167,7 +162,7 @@ def save_memory(args: dict, token: str) -> dict:
 
 def get_memories(args: dict, token: str) -> dict:
     """Retrieve all stored memory facts for the current user."""
-    ai_url = _ai_url()
+    ai_url = settings.ai_url()
     try:
         r = httpx.get(
             f"{ai_url}/chat/memory",
