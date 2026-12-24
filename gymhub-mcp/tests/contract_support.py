@@ -42,37 +42,6 @@ class ContractViolation(BaseException):
     """
 
 
-# Responses of routes the backend declares without a schema (``List[dict]`` / ``dict``).
-# Hand-written from the router code, and only until the backend declares a response model:
-# ``test_contract.py`` fails once the snapshot types one of these, so the entry is removed.
-UNTYPED_RESPONSES = {
-    ("GET", "/workouts/cardio-pending"): {  # gymhub-backend app/routers/workouts.py list_cardio_pending
-        "type": "array",
-        "items": {
-            "type": "object",
-            "properties": {
-                "id": {"type": "string"},
-                "title": {"type": "string"},
-                "start_time": {"type": "string", "format": "date-time"},
-                "end_time": {"type": "string", "format": "date-time"},
-                "activity_name": {"type": "string"},
-                "duration_ms": {"type": ["integer", "null"]},
-                "calories": {"type": ["integer", "null"]},
-                "heart_rate_avg": {"type": ["integer", "null"]},
-                "distance_km": {"type": ["number", "null"]},
-            },
-            "required": ["id", "title", "start_time", "end_time", "activity_name", "duration_ms",
-                         "calories", "heart_rate_avg", "distance_km"],
-        },
-    },
-    ("POST", "/workouts/sync-cardio-to-calendar"): {  # same file, sync_cardio_to_calendar
-        "type": "object",
-        "properties": {"synced": {"type": "integer"}, "failed": {"type": "integer"},
-                       "already_synced": {"type": "integer"}},
-        "required": ["synced", "failed", "already_synced"],
-    },
-}
-
 _ENVELOPE_KEYS = {"error", "detail", "code", "message", "reconnect_required"}
 
 
@@ -140,9 +109,6 @@ class Operation:
 
     def response_schema(self) -> dict | None:
         """Schema of the success response; ``None`` when the backend does not declare one."""
-        override = UNTYPED_RESPONSES.get((self.method, self.template))
-        if override:
-            return override
         for status in sorted(self.raw["responses"]):
             if status.startswith("2"):
                 content = self.raw["responses"][status].get("content", {})
