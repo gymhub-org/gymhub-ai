@@ -15,6 +15,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from pydantic import BaseModel
 
 import backend_client
+import card_events
 import messages
 import settings
 from auth import AuthUser, get_current_user
@@ -135,6 +136,7 @@ async def _generate(
         locale = messages.pick_locale(locale, http_request.headers.get("accept-language"))
 
         mcp_env = _build_mcp_env(user)
+        collector = card_events.CardCollector(settings.chat_cards_enabled())
 
         client = _get_client()
 
@@ -147,7 +149,12 @@ async def _generate(
                 await session.initialize()
 
                 tools_result = await session.list_tools()
-                gemini_tools = _mcp_to_genai_tools(tools_result.tools)
+                # While the switch is off the card tools do not exist for the model.
+                listed = [
+                    t for t in tools_result.tools
+                    if collector.enabled or t.name not in card_events.CARD_TOOLS
+                ]
+                gemini_tools = _mcp_to_genai_tools(listed)
 
                 config = genai_types.GenerateContentConfig(
                     system_instruction=_system_prompt(user.name, memories, recent_workouts, locale),
@@ -212,6 +219,9 @@ async def _generate(
                             # it is logged only at DEBUG (set LOG_LEVEL=DEBUG to see
                             # the full payload); INFO keeps just the tool + args.
                             logger.info("🔧 tool call → %s args=%s", fn_name, fn_args)
+                            if collector.enabled:
+                                code = card_events.status_code(fn_name)
+                                yield f"data: {json.dumps({'type': 'status', 'code': code})}\n\n"
                             try:
                                 tool_result = await session.call_tool(fn_name, fn_args)
                                 result_text = tool_result.content[0].text if tool_result.content else "{}"
@@ -225,6 +235,9 @@ async def _generate(
                                     ensure_ascii=False,
                                 )
                             logger.debug("🔧 tool result ← %s: %s", fn_name, result_text)
+                            result_text, card_event = collector.handle(fn_name, result_text)
+                            if card_event:
+                                yield f"data: {json.dumps(card_event, ensure_ascii=False)}\n\n"
                             fn_responses.append(
                                 genai_types.Part(
                                     function_response=genai_types.FunctionResponse(
@@ -238,8 +251,14 @@ async def _generate(
                         # Answer turn: the text was already streamed above. An empty turn
                         # is not an answer: leave ``produced_text`` False so the no-tools
                         # fallback below runs (and reports an error if it is empty too).
-                        if text_buf.strip():
-                            await asyncio.to_thread(_save_msg, user.token, "assistant", text_buf)
+                        # A turn with cards but no text is still an answer: it is stored with the
+                        # first card's summary as its text.
+                        if text_buf.strip() or collector.cards:
+                            await asyncio.to_thread(
+                                _save_msg, user.token, "assistant",
+                                text_buf if text_buf.strip() else collector.fallback_content(),
+                                collector.cards or None,
+                            )
                             produced_text = True
                         break
 
@@ -271,7 +290,9 @@ async def _generate(
                         text = ""
 
                     if text:
-                        await asyncio.to_thread(_save_msg, user.token, "assistant", text)
+                        await asyncio.to_thread(
+                            _save_msg, user.token, "assistant", text, collector.cards or None
+                        )
                         yield f"data: {json.dumps({'type': 'text', 'text': text})}\n\n"
                     else:
                         yield f"data: {json.dumps({'type': 'error', **messages.fields('CHAT_NO_ANSWER', locale)})}\n\n"

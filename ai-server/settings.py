@@ -45,6 +45,11 @@ def git_commit() -> str:
     return (os.getenv("GIT_COMMIT") or "local")[:7]
 
 
+def chat_cards_enabled() -> bool:
+    """Whether the chat may show cards (``CHAT_CARDS_ENABLED``, default off): the rollback switch of the feature."""
+    return os.getenv("CHAT_CARDS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def mcp_server_path() -> Path:
     """The MCP server script the chat spawns (``MCP_SERVER_PATH``, else ``../gymhub-mcp/server.py``)."""
     default = Path(__file__).parent.parent / "gymhub-mcp" / "server.py"

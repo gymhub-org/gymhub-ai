@@ -20,6 +20,8 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
 - **`chat_prompt.py`** — `system_prompt(name, memories, recent_workouts, locale)` and `SUPPORTED_LOCALES`.
 - **`chat_context.py`** — what a chat turn reads from the backend (history, memories, usage, profile locale, recent workouts) behind one `_read` helper that logs and falls back; `get_usage` returns `None` so the rate limit fails closed.
 - **`mcp_bridge.py`** — MCP tool schemas to Gemini declarations (`mcp_to_genai_tools`) and the minimal subprocess environment (`build_mcp_env`).
+- **`cards.py`** — the card schemas (`chart`, `weekly_plan`, `pr`, `workout_summary`, `quick_replies`): strict, plain text only, size-capped; `validate(card)` raises `CardError`.
+- **`card_events.py`** — `CardCollector` turns a tool result `{summary, card}` into a `card` SSE event (the model only gets `{summary, card_shown, card_kind}`), drops invalid or surplus cards (max 4 per turn) and gives each tool a `status` code. The cards are saved with the assistant message. Everything is off unless `CHAT_CARDS_ENABLED` is true: no card tool is listed to the model and no `card`/`status` event is sent.
 - **`chat.py`** — routes, the streaming generator and the rate-limit lock; it imports the three modules above (under their old private names, which the tests use). Endpoints (all persistence delegated to the backend):
   - `POST /chat` — under a per-user lock, checks the rate limit via `GET /assistant/usage` and counts the message with `POST /assistant/history` (503 if it cannot be counted, 429 if the backend refuses it), then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `error`, `done`.
   - `GET`/`DELETE /chat/history` — proxy to `/assistant/history`.
