@@ -164,3 +164,43 @@ def test_system_prompt_skips_memories_without_key_or_value():
     assert "- lesion: rodilla" in prompt
     assert "solo_clave" not in prompt
     assert "sin clave" not in prompt
+
+
+# ---------------------------------------------------------------------------
+# Answer language (profile locale)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("locale,language", [("en", "English"), ("es", "español")])
+def test_system_prompt_tells_the_model_to_answer_in_the_profile_language(locale, language):
+    prompt = chat._system_prompt("Ana", locale=locale)
+    assert f"Responde siempre en {language}" in prompt
+    assert "salvo que el usuario te escriba en otro idioma" in prompt
+
+
+@pytest.mark.parametrize("locale", [None, "", "fr"])
+def test_system_prompt_without_a_supported_locale_keeps_the_default_rule(locale):
+    prompt = chat._system_prompt("Ana", locale=locale)
+    assert "Responde siempre en" not in prompt
+    assert "idioma del usuario (español por defecto)" in prompt
+
+
+def test_the_out_of_scope_answer_follows_the_language_too():
+    assert "mismo idioma" in chat._system_prompt("Ana", locale="en")
+
+
+def test_load_locale_reads_the_profile(fake_backend):
+    fake_backend.user = {**fake_backend.user, "locale": "en"}
+    assert chat._load_locale("tok") == "en"
+
+
+@pytest.mark.parametrize("stored", [None, "fr", 5])
+def test_load_locale_ignores_a_missing_or_unsupported_locale(fake_backend, stored):
+    fake_backend.user = {**fake_backend.user, "locale": stored}
+    assert chat._load_locale("tok") is None
+
+
+def test_load_locale_survives_a_backend_error(monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("down")
+    monkeypatch.setattr(chat.backend_client, "get", boom)
+    assert chat._load_locale("tok") is None

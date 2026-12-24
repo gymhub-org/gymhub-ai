@@ -404,6 +404,79 @@
         "title": "ExerciseCreate",
         "type": "object"
       },
+      "ExerciseDetail": {
+        "description": "Answer of ``GET /exercises/{id}``: muscles with roles, info codes and the instruction steps.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "info": {
+            "$ref": "#/components/schemas/ExerciseInfo"
+          },
+          "instructions": {
+            "description": "One step per item; empty when there are none",
+            "items": {
+              "type": "string"
+            },
+            "title": "Instructions",
+            "type": "array"
+          },
+          "instructions_locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Locale of the steps (request locale, else 'en'); null when empty",
+            "title": "Instructions Locale"
+          },
+          "muscles": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseMuscleRole"
+            },
+            "title": "Muscles",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "tracking_type": {
+            "title": "Tracking Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "display_name",
+          "tracking_type",
+          "muscles",
+          "info",
+          "instructions"
+        ],
+        "title": "ExerciseDetail",
+        "type": "object"
+      },
       "ExerciseEntry": {
         "description": "An exercise as listed by ``GET /exercises``: the old fields plus its catalog identity.",
         "properties": {
@@ -505,6 +578,68 @@
         "title": "ExerciseFrequency",
         "type": "object"
       },
+      "ExerciseInfo": {
+        "description": "Library info as short codes; the frontend translates them. All null for legacy and custom exercises.",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment"
+          },
+          "force": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "mechanic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mechanic"
+          }
+        },
+        "title": "ExerciseInfo",
+        "type": "object"
+      },
       "ExerciseMedia": {
         "description": "Cached media URLs for an exercise (YouTube videos + Google image).",
         "properties": {
@@ -543,6 +678,41 @@
           }
         },
         "title": "ExerciseMedia",
+        "type": "object"
+      },
+      "ExerciseMuscleRole": {
+        "properties": {
+          "display_name": {
+            "description": "Name in the request locale",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "primary",
+              "secondary"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable English identifier (e.g. 'chest')",
+            "title": "Slug"
+          }
+        },
+        "required": [
+          "display_name",
+          "role"
+        ],
+        "title": "ExerciseMuscleRole",
         "type": "object"
       },
       "ExerciseRequestCreate": {
@@ -827,6 +997,148 @@
           "status"
         ],
         "title": "ExerciseResolution",
+        "type": "object"
+      },
+      "ExerciseSearchHit": {
+        "description": "One result of ``GET /exercises/search``.",
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Name in the request locale",
+            "title": "Display Name"
+          },
+          "equipment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Library equipment code, if any",
+            "title": "Equipment"
+          },
+          "id": {
+            "description": "Unique identifier of the exercise",
+            "title": "Id",
+            "type": "string"
+          },
+          "matched_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name or alias that matched, when it is not display_name",
+            "title": "Matched Name"
+          },
+          "muscle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Muscle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Details of the associated muscle group"
+          },
+          "muscle_id": {
+            "description": "ID of the muscle group this exercise targets",
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the exercise (e.g., 'Press Banca')",
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stable identifier, never shown",
+            "title": "Slug"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "'active' or 'pending' (pending is visible to root only)",
+            "title": "Status"
+          },
+          "tracking_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a set of this exercise records: 'weight_reps', 'reps', 'duration', 'weight_duration' or 'cardio'. Clients pick the set inputs from it.",
+            "title": "Tracking Type"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_id",
+          "id"
+        ],
+        "title": "ExerciseSearchHit",
+        "type": "object"
+      },
+      "ExerciseSearchPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSearchHit"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "description": "All matches, not only this page",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ExerciseSearchPage",
         "type": "object"
       },
       "ExerciseSet": {
@@ -1597,6 +1909,54 @@
           "name"
         ],
         "title": "MuscleUpdate",
+        "type": "object"
+      },
+      "PendingExercise": {
+        "description": "An unknown exercise name met by a Calendar sync, waiting for root to approve or merge it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "muscle_id": {
+            "title": "Muscle Id",
+            "type": "string"
+          },
+          "muscle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Name"
+          },
+          "name": {
+            "description": "The raw text as written in the Calendar",
+            "title": "Name",
+            "type": "string"
+          },
+          "sets": {
+            "description": "Sets attached to it, of every user",
+            "title": "Sets",
+            "type": "integer"
+          },
+          "users": {
+            "description": "Distinct users who logged it",
+            "title": "Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "muscle_id",
+          "sets",
+          "users"
+        ],
+        "title": "PendingExercise",
         "type": "object"
       },
       "ServerSyncStage": {
@@ -2385,7 +2745,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "d37e39ff6b8e8c0c2e98beb847b3454bf40284ed"
+    "x-gymhub-backend-commit": "30e18c89c71d7ef880c5c7615dfdb2e78a9372d7"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4016,6 +4376,37 @@
         ]
       }
     },
+    "/exercises/pending": {
+      "get": {
+        "description": "Root-only: the unknown exercise names Calendar syncs met, with how much they are used.\n\nRoot approves one (``POST /exercises/{id}/approve``) or merges it into a library exercise\n(``POST /exercises/standardize``).",
+        "operationId": "list_pending_exercises_exercises_pending_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PendingExercise"
+                  },
+                  "title": "Response List Pending Exercises Exercises Pending Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Pending Exercises",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
     "/exercises/reset-all": {
       "post": {
         "description": "Root-only: wipes the catalog (and every set that uses it) plus the root user's own\nworkouts; other users keep their workouts but lose their sets. Resets the sync token.",
@@ -4145,6 +4536,150 @@
         ]
       }
     },
+    "/exercises/search": {
+      "get": {
+        "description": "Search the catalog by name or alias (any language; the request locale ranks first).\n\nAccent- and case-insensitive; every word must match. Filter by primary ``muscle`` and ``equipment``.\n``pending`` exercises are returned to root only. Pure read.",
+        "operationId": "search_exercises_exercises_search_get",
+        "parameters": [
+          {
+            "description": "Words of a name or alias, any language; empty browses",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Words of a name or alias, any language; empty browses",
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Muscle id or name",
+            "in": "query",
+            "name": "muscle",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Muscle id or name",
+              "title": "Muscle"
+            }
+          },
+          {
+            "description": "Library equipment code, e.g. barbell",
+            "in": "query",
+            "name": "equipment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Library equipment code, e.g. barbell",
+              "title": "Equipment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseSearchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Exercises",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
     "/exercises/standardize": {
       "post": {
         "description": "Merge multiple exercises into one standard name.\nExpects data: {\n    \"standard_name\": \"Press de Banca\",\n    \"exercise_ids_to_merge\": [\"uuid-1\", \"uuid-2\"],\n    \"muscle_id\": \"uuid-muscle\"\n}",
@@ -4269,6 +4804,84 @@
           "exercises"
         ]
       },
+      "get": {
+        "description": "One exercise for its detail screen (pure read).\n\nMuscles come with their role (a legacy exercise has its one primary muscle), info as codes\nand the instruction steps in the request locale, else in English. The locale is ``?lang=``,\nelse the user's, else ``Accept-Language``. A ``pending`` exercise is visible to root only.",
+        "operationId": "get_exercise_detail_exercises__exercise_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercise Detail",
+        "tags": [
+          "exercises"
+        ]
+      },
       "put": {
         "description": "Root-only: renames an exercise or moves it to a different muscle group.",
         "operationId": "update_exercise_exercises__exercise_id__put",
@@ -4321,6 +4934,54 @@
           }
         ],
         "summary": "Update Exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/exercises/{exercise_id}/approve": {
+      "post": {
+        "description": "Root-only: a pending exercise becomes an active custom one (its sets are untouched).",
+        "operationId": "approve_pending_exercise_exercises__exercise_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exercise"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Pending Exercise",
         "tags": [
           "exercises"
         ]

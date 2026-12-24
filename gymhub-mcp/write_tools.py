@@ -233,7 +233,10 @@ def request_exercise(args: dict, token: str) -> dict:
     muscles = backend_client.get("/muscles")
     muscle = None
     if isinstance(muscles, list):
-        muscle = next((m for m in muscles if m.get("name", "").lower() == muscle_name.lower()), None)
+        wanted = muscle_name.lower()
+        muscle = next((m for m in muscles
+                       if wanted in (str(m.get("name", "")).lower(), str(m.get("display_name") or "").lower(),
+                                     str(m.get("slug") or "").lower())), None)
 
     if muscle:
         payload = {"type": "exercise", "exercise_name": exercise_name, "muscle_id": muscle["id"]}
@@ -248,5 +251,5 @@ def request_exercise(args: dict, token: str) -> dict:
         "request_id": data.get("id"),
         "status": data.get("status"),
         "exercise_name": exercise_name,
-        "muscle": muscle["name"] if muscle else muscle_name,
+        "muscle": (muscle.get("display_name") or muscle["name"]) if muscle else muscle_name,
     }

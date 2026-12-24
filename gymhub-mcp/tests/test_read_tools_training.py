@@ -53,16 +53,16 @@ def test_days_are_clamped_to_a_sane_range(fake):
 
 def test_volume_trend_formats_dates_and_summarises(fake):
     fake.set("/analytics/volume-trend", [
-        {"date": "2026-03-01T00:00:00", "volume": 1000.0},
-        {"date": "2026-03-04T00:00:00", "volume": 1500.5},
+        {"date": "2026-03-01T00:00:00", "volume": 1000.0, "volume_kind": "load"},
+        {"date": "2026-03-04T00:00:00", "volume": 1500.5, "volume_kind": "load"},
     ])
     out = read_tools.get_volume_trend({"days": 30}, "u", None)
     assert out["sessions"] == [
-        {"date": "2026-03-01", "volume": 1000.0},
-        {"date": "2026-03-04", "volume": 1500.5},
+        {"date": "2026-03-01", "volume": 1000.0, "volume_kind": "load"},
+        {"date": "2026-03-04", "volume": 1500.5, "volume_kind": "load"},
     ]
     assert out["total_volume"] == 2500.5
-    assert out["max_session"] == {"date": "2026-03-04", "volume": 1500.5}
+    assert out["max_session"] == {"date": "2026-03-04", "volume": 1500.5, "volume_kind": "load"}
     assert out["unit"] == "kg"
 
 

@@ -22,7 +22,7 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
   - `GET`/`POST /chat/memory`, `DELETE /chat/memory/{id}` — proxy to `/assistant/memory`.
   - `GET /chat/usage` — proxies `/assistant/usage` (`{used, limit, reset_at, is_root}`).
 
-  The streaming generator spawns a MCP subprocess per request via `stdio_client`, converts MCP tool schemas to Gemini `FunctionDeclaration` objects, and runs a tool-call loop (max 50 iterations; a complex question can chain many tool calls, one per metric). If the cap is ever reached, a no-tools fallback turn guarantees a final answer. The **system prompt** enforces a strict fitness-coach personality: direct, data-driven, demanding but fair; off-topic questions get an in-character refusal.
+  The streaming generator spawns a MCP subprocess per request via `stdio_client`, converts MCP tool schemas to Gemini `FunctionDeclaration` objects, and runs a tool-call loop (max 50 iterations; a complex question can chain many tool calls, one per metric). If the cap is ever reached, a no-tools fallback turn guarantees a final answer. The **system prompt** enforces a strict fitness-coach personality: direct, data-driven, demanding but fair; off-topic questions get an in-character refusal. Each chat reads the user's `locale` from `GET /auth/me` (`_load_locale`) and the prompt tells the model to answer in that language (`es` or `en`) unless the user writes in another one; with no supported locale the rule stays "the user's language, Spanish by default".
 
 Chat persistence lives in the backend (`gymhub-backend`): see `app/routers/assistant.py` in `gymhub-backend` (history, memory, and the `chat_usage`-based rate limit: 5 messages / 2 hours) backed by the `ChatMessage`, `ChatMemory` and `ChatUsage` models.
 
@@ -45,6 +45,8 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_exercise_prs` | read | All-time personal records per exercise |
 | `get_analytics_summary` | read | KPI comparison: current vs previous period |
 | `get_exercise_frequency` | read | Most-trained exercises by session count |
+| `get_exercise_detail` | read | One exercise: tracking type, muscles with role, library info, instructions (`GET /exercises/{id}`, optional `lang`) |
+| `search_exercises` | read | Catalog search (`GET /exercises/search`) by name or alias and/or muscle and equipment: up to 20 hits with localized name, tracking type and matched alias, plus the total |
 | `get_exercise_history` | read | Time-series of sets for one exercise: one row per set (`set_number`, `reps`, `weight_kg`, `duration_s`, `distance_m`; legacy rows `value` + `measurement`) plus the exercise's `metric` / `unit` |
 | `get_weight_progress` | read | Daily max weight trend for one exercise |
 | `get_daily_health` | read | Daily activity from Google Health (steps, calories, AZM) |
@@ -59,8 +61,8 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `get_volume_trend` | read | Training volume (kg) per session over time |
 | `get_session_durations` | read | Session duration in minutes with avg/min/max |
 | `get_workout_detail` | read | One workout by id with sets and health data |
-| `list_muscles` | read | Muscle groups available in GymHub |
-| `list_exercises` | read | Exercise catalog grouped by muscle |
+| `list_muscles` | read | Muscle groups, named in the user's language (optional `lang`) |
+| `list_exercises` | read | Exercise catalog grouped by muscle, with localized names (optional `lang`) |
 | `get_exercise_media` | read | Tutorial videos and image of an exercise |
 | `get_my_exercise_requests` | read | Status of the user's catalog requests |
 | `get_goal_progress` | read | Active goals with current vs target value |

@@ -157,6 +157,19 @@ def _load_memories(token: str) -> list[dict]:
         return []
 
 
+SUPPORTED_LOCALES = {"es": "español", "en": "English"}
+
+
+def _load_locale(token: str) -> str | None:
+    """The user's profile language (``es`` or ``en``), or ``None`` when unset, unsupported or unreadable."""
+    try:
+        locale = (backend_client.get("/auth/me", token) or {}).get("locale")
+    except Exception as exc:
+        logger.warning("Failed to load the profile locale: %s", exc)
+        return None
+    return locale if isinstance(locale, str) and locale in SUPPORTED_LOCALES else None
+
+
 def _load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict]:
     """Load recent workouts (via backend) for context inclusion in the system prompt."""
     cutoff = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)).isoformat()
@@ -187,7 +200,12 @@ def _load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dic
 # System prompt
 # ---------------------------------------------------------------------------
 
-def _system_prompt(name: str, memories: list[dict] | None = None, recent_workouts: list[dict] | None = None) -> str:
+def _system_prompt(
+    name: str,
+    memories: list[dict] | None = None,
+    recent_workouts: list[dict] | None = None,
+    locale: str | None = None,
+) -> str:
     today = datetime.now(timezone.utc).strftime("%A, %d de %B de %Y")
     memory_text = ""
     if memories:
@@ -207,6 +225,16 @@ def _system_prompt(name: str, memories: list[dict] | None = None, recent_workout
         if workout_lines:
             workouts_text = "\n\nÚltimos entrenamientos (últimos 7 días):\n" + "\n".join(workout_lines)
 
+    if locale in SUPPORTED_LOCALES:
+        language_rule = (
+            f"- Responde siempre en {SUPPORTED_LOCALES[locale]} (el idioma del perfil del usuario), "
+            "salvo que el usuario te escriba en otro idioma: entonces responde en ese.\n"
+        )
+        out_of_scope_language = "en el mismo idioma en que respondes"
+    else:
+        language_rule = "- Responde en el idioma del usuario (español por defecto).\n"
+        out_of_scope_language = "en el idioma del usuario"
+
     return (
         f"Eres GymChat, el asistente personal de fitness de {name}. Hoy es {today}.\n\n"
         "Eres un coach de fitness exigente pero justo — usas datos para motivar y corregir. "
@@ -217,7 +245,7 @@ def _system_prompt(name: str, memories: list[dict] | None = None, recent_workout
         "del usuario (los datos de salud vienen de Google Health). "
         "Usa las funciones disponibles para dar respuestas basadas en datos reales.\n\n"
         "Reglas:\n"
-        "- Responde en el idioma del usuario (español por defecto).\n"
+        + language_rule +
         "- Cita fechas y periodos concretos al dar datos.\n"
         "- Sé conciso y directo.\n"
         "- Si el usuario pide crear o modificar datos, confirma antes si hay ambigüedad.\n"
@@ -230,7 +258,7 @@ def _system_prompt(name: str, memories: list[dict] | None = None, recent_workout
         "- Cuando recomiendes ejercicios, usa get_exercise_frequency para verificar qué ejercicios "
         "existen en la base de datos. Solo recomienda ejercicios que estén disponibles.\n"
         "- Si te preguntan sobre algo que no esté relacionado con fitness, salud, entrenamientos "
-        "o los datos de GymHub, responde en el idioma del usuario: "
+        "o los datos de GymHub, responde " + out_of_scope_language + ": "
         "'Eso queda fuera de mi área. Soy tu coach de fitness — pregúntame sobre tus entrenos, "
         "objetivos, progreso o salud.'"
         + workouts_text
@@ -296,6 +324,7 @@ async def _generate(
     try:
         memories = await asyncio.to_thread(_load_memories, user.token)
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
+        locale = await asyncio.to_thread(_load_locale, user.token)
 
         mcp_env = _build_mcp_env(user)
 
@@ -313,7 +342,7 @@ async def _generate(
                 gemini_tools = _mcp_to_genai_tools(tools_result.tools)
 
                 config = genai_types.GenerateContentConfig(
-                    system_instruction=_system_prompt(user.name, memories, recent_workouts),
+                    system_instruction=_system_prompt(user.name, memories, recent_workouts, locale),
                     tools=gemini_tools,
                     temperature=0.7,
                     max_output_tokens=2048,
@@ -412,7 +441,7 @@ async def _generate(
                     # it already gathered instead of failing outright.
                     try:
                         final_config = genai_types.GenerateContentConfig(
-                            system_instruction=_system_prompt(user.name, memories, recent_workouts),
+                            system_instruction=_system_prompt(user.name, memories, recent_workouts, locale),
                             temperature=0.7,
                             max_output_tokens=2048,
                         )
