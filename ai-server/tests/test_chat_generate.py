@@ -102,7 +102,8 @@ class FakeSession:
 
 
 class FakeRequest:
-    def __init__(self, disconnect_after=None):
+    def __init__(self, disconnect_after=None, accept_language=None):
+        self.headers = {"accept-language": accept_language} if accept_language else {}
         self.checks = 0
         self.disconnect_after = disconnect_after
 
@@ -246,7 +247,7 @@ async def test_an_empty_fallback_answer_is_an_error_not_an_empty_message(stack, 
 async def test_gemini_failing_at_the_first_chunk_is_an_error_then_done(stack):
     stack.install(FakeGemini([Turn(at_start=RuntimeError("503 overloaded"))]))
     events = await stack.run()
-    assert events == [{"type": "thinking"}, {"type": "error", "message": "503 overloaded"}, {"type": "done"}]
+    assert events == [{"type": "thinking"}, {"type": "error", "message": "El asistente ha fallado. Inténtalo de nuevo.", "code": "CHAT_FAILED"}, {"type": "done"}]
     assert assistant_messages(stack.backend) == []
 
 
@@ -254,7 +255,7 @@ async def test_gemini_failing_mid_stream_keeps_the_partial_text_unsaved(stack):
     stack.install(FakeGemini([Turn(chunk(text("Entrenaste ")), then=TimeoutError("read timeout"))]))
     events = await stack.run()
     assert kinds(events) == ["thinking", "text", "error", "done"]
-    assert events[2]["message"] == "read timeout"
+    assert events[2]["code"] == "CHAT_FAILED" and "timeout" not in events[2]["message"]
     assert assistant_messages(stack.backend) == []
 
 
@@ -262,7 +263,7 @@ async def test_an_exception_group_is_unwrapped_to_a_readable_message(stack):
     group = BaseExceptionGroup("unhandled errors in a TaskGroup", [ValueError("MCP server crashed")])
     stack.install(FakeGemini([Turn(at_start=group)]))
     events = await stack.run()
-    assert events[-2] == {"type": "error", "message": "MCP server crashed"}
+    assert events[-2]["code"] == "CHAT_FAILED" and "crashed" not in events[-2]["message"]
 
 
 async def test_cancellation_is_not_swallowed(stack):
@@ -300,7 +301,7 @@ async def test_an_empty_model_turn_is_not_saved_and_the_user_gets_an_error(stack
     events = await stack.run()
     assert assistant_messages(stack.backend) == []
     assert events[-2:] == [
-        {"type": "error", "message": "El asistente no pudo generar una respuesta. Inténtalo de nuevo."},
+        {"type": "error", "message": "El asistente no pudo generar una respuesta. Inténtalo de nuevo.", "code": "CHAT_NO_ANSWER"},
         {"type": "done"}]
 
 
@@ -315,7 +316,7 @@ async def test_a_failing_tool_call_goes_back_to_the_model(stack, monkeypatch):
     assert kinds(events) == ["thinking", "thinking", "text", "done"]
     sent = stack.gemini.contents[1][-1].parts[0].function_response
     assert sent.name == "get_workouts"
-    assert json.loads(sent.response["result"]) == {"error": "La herramienta get_workouts falló: MCP transport closed"}
+    assert json.loads(sent.response["result"]) == {"error": "The tool get_workouts failed: MCP transport closed"}
 
 
 # ---------------------------------------------------------------------------
@@ -379,10 +380,16 @@ async def test_the_prompt_carries_the_language_of_the_profile(stack):
     stack.backend.user = {**stack.backend.user, "locale": "en"}
     gemini = stack.install(FakeGemini([Turn(chunk(text("Hi")))]))
     await stack.run()
-    assert "Responde siempre en English" in gemini.requests[0][2].system_instruction
+    assert "Always answer in English" in gemini.requests[0][2].system_instruction
 
 
-async def test_a_profile_without_locale_keeps_the_default_language_rule(stack):
-    gemini = stack.install(FakeGemini([Turn(chunk(text("Hola")))]))
-    await stack.run()
-    assert "Responde siempre en" not in gemini.requests[0][2].system_instruction
+async def test_a_profile_without_locale_follows_accept_language(stack):
+    gemini = stack.install(FakeGemini([Turn(chunk(text("Hi")))]))
+    await stack.run(request=FakeRequest(accept_language="en-US,en;q=0.9"))
+    assert "Always answer in English" in gemini.requests[0][2].system_instruction
+
+
+async def test_stream_errors_are_in_the_language_of_the_request(stack):
+    stack.install(FakeGemini([Turn(at_start=RuntimeError("503 overloaded"))]))
+    events = await stack.run(request=FakeRequest(accept_language="en"))
+    assert events[1] == {"type": "error", "message": "The assistant failed. Try again.", "code": "CHAT_FAILED"}

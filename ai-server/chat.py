@@ -8,13 +8,14 @@ from typing import AsyncIterator
 import httpx
 from google import genai
 from google.genai import types as genai_types
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from pydantic import BaseModel
 
 import backend_client
+import messages
 import settings
 from auth import AuthUser, get_current_user
 from chat_context import (
@@ -112,6 +113,11 @@ class ChatRequest(BaseModel):
     message: str
 
 
+def _lang(request: Request, user: AuthUser) -> str:
+    """The language of this request: the profile's, else ``Accept-Language``, else Spanish."""
+    return messages.request_locale(request, user.locale)
+
+
 # ---------------------------------------------------------------------------
 # Streaming generator
 # ---------------------------------------------------------------------------
@@ -120,10 +126,13 @@ async def _generate(
     message: str, user: AuthUser, http_request: Request, history: list[dict]
 ) -> AsyncIterator[str]:
     """Stream the answer. ``history`` excludes ``message``, already stored and counted by ``chat``."""
+    locale = messages.request_locale(http_request, user.locale)
     try:
         memories = await asyncio.to_thread(_load_memories, user.token)
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
         locale = await asyncio.to_thread(_load_locale, user.token)
+        # The profile language, else the request's: the answer and its errors follow it.
+        locale = messages.pick_locale(locale, http_request.headers.get("accept-language"))
 
         mcp_env = _build_mcp_env(user)
 
@@ -212,7 +221,7 @@ async def _generate(
                                 # BaseException and still propagates.
                                 logger.exception("Tool %s failed for user %s", fn_name, user.id)
                                 result_text = json.dumps(
-                                    {"error": f"La herramienta {fn_name} falló: {_unwrap_exc(exc)}"},
+                                    {"error": f"The tool {fn_name} failed: {_unwrap_exc(exc)}"},
                                     ensure_ascii=False,
                                 )
                             logger.debug("🔧 tool result ← %s: %s", fn_name, result_text)
@@ -265,7 +274,7 @@ async def _generate(
                         await asyncio.to_thread(_save_msg, user.token, "assistant", text)
                         yield f"data: {json.dumps({'type': 'text', 'text': text})}\n\n"
                     else:
-                        yield f'data: {json.dumps({"type": "error", "message": "El asistente no pudo generar una respuesta. Inténtalo de nuevo."})}\n\n'
+                        yield f"data: {json.dumps({'type': 'error', **messages.fields('CHAT_NO_ANSWER', locale)})}\n\n"
 
     except BaseException as exc:
         # Let cancellation/shutdown propagate (e.g. client disconnect) instead
@@ -273,7 +282,8 @@ async def _generate(
         if isinstance(exc, (KeyboardInterrupt, SystemExit, asyncio.CancelledError)):
             raise
         logger.exception("Error in _generate for user %s", user.id)
-        yield f"data: {json.dumps({'type': 'error', 'message': _unwrap_exc(exc)})}\n\n"
+        # The raw exception is technical (and in English): it stays in the log.
+        yield f"data: {json.dumps({'type': 'error', **messages.fields('CHAT_FAILED', locale)})}\n\n"
 
     yield 'data: {"type":"done"}\n\n'
 
@@ -290,35 +300,37 @@ async def get_memory_endpoint(user: AuthUser = Depends(get_current_user)):
 @router.post("/chat/memory")
 async def save_memory_endpoint(
     data: dict,
+    request: Request,
     user: AuthUser = Depends(get_current_user),
 ):
     try:
         key, value = data["key"], data["value"]
     except KeyError:
-        raise HTTPException(status_code=400, detail="key y value son obligatorios")
+        raise messages.ApiError(400, "MEMORY_FIELDS_REQUIRED", _lang(request, user))
     if isinstance(key, str) and len(key) > MAX_MEMORY_KEY_CHARS:
-        raise HTTPException(status_code=422, detail=f"key supera los {MAX_MEMORY_KEY_CHARS} caracteres")
+        raise messages.ApiError(422, "MEMORY_KEY_TOO_LONG", _lang(request, user), max=MAX_MEMORY_KEY_CHARS)
     if isinstance(value, str) and len(value) > MAX_MEMORY_VALUE_CHARS:
-        raise HTTPException(status_code=422, detail=f"value supera los {MAX_MEMORY_VALUE_CHARS} caracteres")
+        raise messages.ApiError(422, "MEMORY_VALUE_TOO_LONG", _lang(request, user), max=MAX_MEMORY_VALUE_CHARS)
     try:
         return await asyncio.to_thread(
             backend_client.post, "/assistant/memory", user.token, {"key": key, "value": value},
         )
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=exc.response.status_code, detail="Error al guardar memoria")
+        raise messages.ApiError(exc.response.status_code, "MEMORY_SAVE_FAILED", _lang(request, user))
 
 
 @router.delete("/chat/memory/{memory_id}", status_code=204)
 async def delete_memory_endpoint(
     memory_id: str,
+    request: Request,
     user: AuthUser = Depends(get_current_user),
 ):
     try:
         await asyncio.to_thread(backend_client.delete, f"/assistant/memory/{memory_id}", user.token)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 404:
-            raise HTTPException(status_code=404, detail="Memory not found")
-        raise HTTPException(status_code=exc.response.status_code, detail="Error al borrar memoria")
+            raise messages.ApiError(404, "MEMORY_NOT_FOUND", _lang(request, user))
+        raise messages.ApiError(exc.response.status_code, "MEMORY_DELETE_FAILED", _lang(request, user))
 
 
 @router.get("/chat/usage")
@@ -338,22 +350,16 @@ async def chat_history_endpoint(user: AuthUser = Depends(get_current_user)):
 
 
 @router.delete("/chat/history")
-async def clear_chat_history_endpoint(user: AuthUser = Depends(get_current_user)):
+async def clear_chat_history_endpoint(request: Request, user: AuthUser = Depends(get_current_user)):
     try:
         await asyncio.to_thread(backend_client.delete, "/assistant/history", user.token)
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=exc.response.status_code, detail="Error al borrar historial")
+        raise messages.ApiError(exc.response.status_code, "HISTORY_DELETE_FAILED", _lang(request, user))
     return {"cleared": True}
 
 
-_COUNT_FAILED = "No se pudo registrar tu mensaje. Inténtalo de nuevo en unos segundos."
-
-
-def _limit_reached(limit) -> HTTPException:
-    return HTTPException(
-        status_code=429,
-        detail=f"Límite de {limit} consultas alcanzado. Vuelve a intentarlo más tarde.",
-    )
+def _limit_reached(limit, lang: str) -> messages.ApiError:
+    return messages.ApiError(429, "CHAT_LIMIT_REACHED", lang, limit=limit)
 
 
 @router.post("/chat")
@@ -362,15 +368,15 @@ async def chat(
     http_request: Request,
     user: AuthUser = Depends(get_current_user),
 ):
+    lang = _lang(http_request, user)
     if not request.message.strip():
-        raise HTTPException(status_code=422, detail="El mensaje no puede estar vacío")
+        raise messages.ApiError(422, "CHAT_MESSAGE_EMPTY", lang)
     if len(request.message) > MAX_MESSAGE_CHARS:
-        raise HTTPException(
-            status_code=422, detail=f"El mensaje supera los {MAX_MESSAGE_CHARS} caracteres"
-        )
+        raise messages.ApiError(422, "CHAT_MESSAGE_TOO_LONG", lang, max=MAX_MESSAGE_CHARS)
 
     if not settings.gemini_api_key():
-        raise HTTPException(status_code=503, detail="AI assistant not configured — set GEMINI_API_KEY")
+        logger.error("AI assistant not configured: set GEMINI_API_KEY")
+        raise messages.ApiError(503, "CHAT_NOT_CONFIGURED", lang)
 
     # Check the allowance and count the message under one lock, before streaming, so
     # the message is counted even if the stream later fails and parallel requests
@@ -380,27 +386,24 @@ async def chat(
         if usage is None:
             # Fail closed: if we cannot verify the allowance, do not let the request
             # bypass the rate limit.
-            raise HTTPException(
-                status_code=503,
-                detail="No se pudo verificar el límite de uso. Inténtalo de nuevo en unos segundos.",
-            )
+            raise messages.ApiError(503, "CHAT_USAGE_UNVERIFIED", lang)
         limit = usage.get("limit")
         if not usage.get("is_root") and limit is not None and usage.get("used", 0) >= limit:
-            raise _limit_reached(limit)
+            raise _limit_reached(limit, lang)
 
         history = await asyncio.to_thread(_load_history, user.token)
         try:
             await asyncio.to_thread(_record_user_message, user.token, request.message)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 429:
-                raise _limit_reached(limit)
+                raise _limit_reached(limit, lang)
             if exc.response.status_code == 422:
-                raise HTTPException(status_code=422, detail="El mensaje no es válido")
+                raise messages.ApiError(422, "CHAT_MESSAGE_INVALID", lang)
             logger.warning("Failed to count chat message: %s", exc)
-            raise HTTPException(status_code=503, detail=_COUNT_FAILED)
+            raise messages.ApiError(503, "CHAT_COUNT_FAILED", lang)
         except Exception as exc:
             logger.warning("Failed to count chat message: %s", exc)
-            raise HTTPException(status_code=503, detail=_COUNT_FAILED)
+            raise messages.ApiError(503, "CHAT_COUNT_FAILED", lang)
 
     return StreamingResponse(
         _generate(request.message, user, http_request, history),

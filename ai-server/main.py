@@ -16,8 +16,10 @@ logging.basicConfig(
 
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
 
 from chat import router as chat_router  # noqa: E402
+from messages import ApiError  # noqa: E402
 
 # The AI server holds no database: chat history, memory and usage are owned by
 # the backend and reached through its REST API (see backend_client).
@@ -36,6 +38,15 @@ app.add_middleware(
 )
 
 app.include_router(chat_router)
+
+
+@app.exception_handler(ApiError)
+async def api_error_with_code(request, exc: ApiError):
+    """``detail`` in the request language plus the stable ``code`` (and ``params``) of the error."""
+    body = {"detail": exc.detail, "code": exc.code}
+    if exc.params:
+        body["params"] = exc.params
+    return JSONResponse(status_code=exc.status_code, content=body, headers=exc.headers)
 
 
 @app.get("/")

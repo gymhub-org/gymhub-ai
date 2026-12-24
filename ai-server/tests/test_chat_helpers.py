@@ -170,22 +170,30 @@ def test_system_prompt_skips_memories_without_key_or_value():
 # Answer language (profile locale)
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("locale,language", [("en", "English"), ("es", "español")])
+@pytest.mark.parametrize("locale,language", [("en", "English"), ("es", "Spanish")])
 def test_system_prompt_tells_the_model_to_answer_in_the_profile_language(locale, language):
     prompt = chat._system_prompt("Ana", locale=locale)
-    assert f"Responde siempre en {language}" in prompt
-    assert "salvo que el usuario te escriba en otro idioma" in prompt
+    assert f"Always answer in {language}" in prompt
+    assert "unless the user writes to you in another language" in prompt
+
+
+def test_the_prompt_does_not_force_spanish_on_an_english_user():
+    prompt = chat._system_prompt("Ana", locale="en", memories=[{"key": "goal", "value": "x"}])
+    for spanish in ("Responde", "Eres GymChat", "entrenamientos", "de %B"):
+        assert spanish not in prompt
+    assert "That is outside my area" in prompt and "Eso queda fuera" not in prompt
 
 
 @pytest.mark.parametrize("locale", [None, "", "fr"])
 def test_system_prompt_without_a_supported_locale_keeps_the_default_rule(locale):
     prompt = chat._system_prompt("Ana", locale=locale)
-    assert "Responde siempre en" not in prompt
-    assert "idioma del usuario (español por defecto)" in prompt
+    assert "Always answer in" not in prompt
+    assert "Answer in the user's language" in prompt
 
 
 def test_the_out_of_scope_answer_follows_the_language_too():
-    assert "mismo idioma" in chat._system_prompt("Ana", locale="en")
+    assert "Eso queda fuera de mi área" in chat._system_prompt("Ana", locale="es")
+    assert "That is outside my area" in chat._system_prompt("Ana", locale="en")
 
 
 def test_load_locale_reads_the_profile(fake_backend):
