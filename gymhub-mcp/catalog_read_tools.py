@@ -19,7 +19,7 @@ def _muscle_labels(lang: dict) -> dict | None:
     return {m["id"]: label(m) for m in (data if isinstance(data, list) else []) if m.get("id")}
 
 
-def list_muscles(args: dict, user_id: str, db) -> dict:
+def list_muscles(args: dict) -> dict:
     """Names of the muscle groups available in GymHub, in the user's language (or ``lang``)."""
     lang = lang_param(args.get("lang"))
     if "error" in lang:
@@ -30,7 +30,7 @@ def list_muscles(args: dict, user_id: str, db) -> dict:
     return {"muscles": [label(m) for m in (data if isinstance(data, list) else [])]}
 
 
-def list_exercises(args: dict, user_id: str, db) -> dict:
+def list_exercises(args: dict) -> dict:
     """Exercise catalog grouped by muscle, optionally filtered by muscle name (partial match).
 
     Names come in the user's language (or ``lang``); the muscle filter matches either language.
@@ -55,7 +55,7 @@ def list_exercises(args: dict, user_id: str, db) -> dict:
     return {"by_muscle": by_muscle, "total": total}
 
 
-def get_exercise_detail(args: dict, user_id: str, db) -> dict:
+def get_exercise_detail(args: dict) -> dict:
     """One exercise: tracking type, muscles with their role, library info and instructions."""
     lang = lang_param(args.get("lang"))
     if "error" in lang:
@@ -80,7 +80,7 @@ def get_exercise_detail(args: dict, user_id: str, db) -> dict:
 MAX_SEARCH_MATCHES = 20
 
 
-def search_exercises(args: dict, user_id: str, db) -> dict:
+def search_exercises(args: dict) -> dict:
     """Search the catalog by name or alias (any language, accents ignored) and/or filter by muscle or equipment.
 
     Calls ``GET /exercises/search``: every word of the text must match a name or alias of the exercise;
@@ -120,7 +120,7 @@ def search_exercises(args: dict, user_id: str, db) -> dict:
     return result
 
 
-def get_exercise_media(args: dict, user_id: str, db) -> dict:
+def get_exercise_media(args: dict) -> dict:
     """Tutorial video links and an image for an exercise (exact name, Spanish or English)."""
     name = str(args.get("exercise_name") or "").strip()
     if not name:
@@ -136,7 +136,7 @@ def get_exercise_media(args: dict, user_id: str, db) -> dict:
     return {"exercise": resolved, "videos": videos, "image_url": media.get("image_url")}
 
 
-def get_my_exercise_requests(args: dict, user_id: str, db) -> dict:
+def get_my_exercise_requests(args: dict) -> dict:
     """Status of the exercises/muscles the user asked the admins to add."""
     data = backend_client.get("/exercise-requests/my")
     if backend_client.is_error(data):

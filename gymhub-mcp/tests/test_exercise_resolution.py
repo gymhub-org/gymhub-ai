@@ -37,11 +37,11 @@ def _add_set(fake, name="Press Banca"):
 # --- every tool that takes a name resolves it through the backend --------------------------
 
 @pytest.mark.parametrize("call", [
-    lambda fake, n: read_tools.get_exercise_history({"exercise_name": n}, "u", None),
-    lambda fake, n: read_tools.get_weight_progress({"exercise_name": n}, "u", None),
-    lambda fake, n: read_tools.predict_performance_trend({"exercise_name": n}, "u", None),
-    lambda fake, n: read_tools.get_exercise_media({"exercise_name": n}, "u", None),
-    lambda fake, n: read_tools.get_exercise_prs({"exercise_name": n}, "u", None),
+    lambda fake, n: read_tools.get_exercise_history({"exercise_name": n}),
+    lambda fake, n: read_tools.get_weight_progress({"exercise_name": n}),
+    lambda fake, n: read_tools.predict_performance_trend({"exercise_name": n}),
+    lambda fake, n: read_tools.get_exercise_media({"exercise_name": n}),
+    lambda fake, n: read_tools.get_exercise_prs({"exercise_name": n}),
     lambda fake, n: _create(n),
     lambda fake, n: _add_set(fake, n),
 ], ids=["history", "weight_progress", "trend", "media", "prs", "create_workout", "add_set"])
@@ -100,14 +100,14 @@ class TestEveryNameTool:
 def test_history_uses_the_matched_id_and_reports_the_name_in_the_user_language(fake):
     fake.set(RESOLVE, matched(BENCH))
     fake.set("/analytics/exercise-history/ex-1", [])
-    out = read_tools.get_exercise_history({"exercise_name": "Bench Press"}, "u", None)
+    out = read_tools.get_exercise_history({"exercise_name": "Bench Press"})
     assert out == {"exercise": "Bench Press", "metric": None, "unit": None, "history": []}
 
 
 def test_the_stored_name_is_reported_when_there_is_no_display_name(fake):
     fake.set(RESOLVE, matched(entry("ex-1", "Press Banca")))
     fake.set("/analytics/exercise-history/ex-1", [])
-    assert read_tools.get_exercise_history({"exercise_name": "Press Banca"}, "u", None)["exercise"] == "Press Banca"
+    assert read_tools.get_exercise_history({"exercise_name": "Press Banca"})["exercise"] == "Press Banca"
 
 
 def test_create_workout_writes_the_set_of_the_matched_exercise(fake):
@@ -147,12 +147,12 @@ def test_prs_of_an_exercise_are_picked_by_id_not_by_text(fake):
     other = {**bench, "exercise_id": "ex-9", "exercise_name": "Press Banca Inclinado"}
     fake.set(RESOLVE, matched(BENCH))
     fake.set("/analytics/max-lifts", [bench, other])
-    assert read_tools.get_exercise_prs({"exercise_name": "Bench Press"}, "u", None) == {"prs": [bench]}
+    assert read_tools.get_exercise_prs({"exercise_name": "Bench Press"}) == {"prs": [bench]}
 
 
 def test_prs_without_a_name_resolve_nothing(fake):
     fake.set("/analytics/max-lifts", [])
-    assert read_tools.get_exercise_prs({}, "u", None) == {"prs": []}
+    assert read_tools.get_exercise_prs({}) == {"prs": []}
     assert fake.calls_for(RESOLVE) == []
 
 

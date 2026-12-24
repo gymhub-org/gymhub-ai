@@ -5,8 +5,6 @@ overtraining) in ``insight_tools``; both are re-exported here.
 
 Tools no longer touch the database directly; they call the backend via
 ``backend_client`` (authenticated with the user's JWT from the environment).
-The ``user_id``/``db`` parameters are kept in the signatures for backward
-compatibility with the server wrappers but are ignored.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -41,7 +39,7 @@ from insight_tools import (  # noqa: F401
 # ---------------------------------------------------------------------------
 
 
-def get_workouts(args: dict, user_id: str, db) -> dict:
+def get_workouts(args: dict) -> dict:
     """Return recent workouts with exercise sets and health data (Google Health)."""
     days = int(args.get("days", 30))
     limit = int(args.get("limit", 20))
@@ -75,7 +73,7 @@ def get_workouts(args: dict, user_id: str, db) -> dict:
     return {"workouts": result, "total": len(result)}
 
 
-def get_exercise_prs(args: dict, user_id: str, db) -> dict:
+def get_exercise_prs(args: dict) -> dict:
     """Personal records per exercise (optionally a single exercise).
 
     The backend returns the max lift of the last 60 days per exercise, or the all-time max
@@ -97,7 +95,7 @@ def get_exercise_prs(args: dict, user_id: str, db) -> dict:
     return {"prs": items}
 
 
-def get_analytics_summary(args: dict, user_id: str, db) -> dict:
+def get_analytics_summary(args: dict) -> dict:
     """Return KPI summary (current vs previous period) from the backend."""
     days = int(args.get("days", 30))
     data = backend_client.get("/analytics/summary", {"days": days})
@@ -107,7 +105,7 @@ def get_analytics_summary(args: dict, user_id: str, db) -> dict:
     return data
 
 
-def get_exercise_frequency(args: dict, user_id: str, db) -> dict:
+def get_exercise_frequency(args: dict) -> dict:
     """Most-trained exercises in the period (optionally filtered by muscle)."""
     days = int(args.get("days", 90))
     muscle_name = args.get("muscle_name")
@@ -129,7 +127,7 @@ def _history_set(row: dict) -> dict:
     return {**fields, "value": row.get("value"), "measurement": row.get("measurement")}
 
 
-def get_exercise_history(args: dict, user_id: str, db) -> dict:
+def get_exercise_history(args: dict) -> dict:
     """Return all sets for a specific exercise grouped by session date."""
     exercise_name = args.get("exercise_name", "")
     days = int(args.get("days", 90))
@@ -159,7 +157,7 @@ def get_exercise_history(args: dict, user_id: str, db) -> dict:
     }
 
 
-def get_weight_progress(args: dict, user_id: str, db) -> dict:
+def get_weight_progress(args: dict) -> dict:
     """Return daily maximum value for a specific exercise over time."""
     exercise_name = args.get("exercise_name", "")
     days = int(args.get("days", 60))
@@ -184,7 +182,7 @@ def get_weight_progress(args: dict, user_id: str, db) -> dict:
     }
 
 
-def get_daily_health(args: dict, user_id: str, db) -> dict:
+def get_daily_health(args: dict) -> dict:
     """Return daily health data (steps, calories, active minutes, etc.)."""
     days = int(args.get("days", 14))
     cutoff = days_cutoff_str(days)
@@ -197,7 +195,7 @@ def get_daily_health(args: dict, user_id: str, db) -> dict:
     return {"data": rows, "avg_steps": avg_steps, "avg_calories": avg_calories}
 
 
-def get_pending_cardio(args: dict, user_id: str, db) -> dict:
+def get_pending_cardio(args: dict) -> dict:
     """List cardio workouts already in GymHub but not yet pushed to Google Calendar.
 
     These are the activities the user can still upload to their calendar — the
@@ -210,7 +208,7 @@ def get_pending_cardio(args: dict, user_id: str, db) -> dict:
     return {"pending": pending, "total": len(pending)}
 
 
-def get_sleep_logs(args: dict, user_id: str, db) -> dict:
+def get_sleep_logs(args: dict) -> dict:
     """Return sleep logs with duration, efficiency, and stage breakdown."""
     days = int(args.get("days", 14))
     cutoff = days_cutoff_str(days)
@@ -235,7 +233,7 @@ def get_sleep_logs(args: dict, user_id: str, db) -> dict:
     return {"logs": logs, "avg_duration_h": avg_duration_h, "avg_efficiency": avg_efficiency}
 
 
-def get_muscle_balance(args: dict, user_id: str, db) -> dict:
+def get_muscle_balance(args: dict) -> dict:
     """Return training volume per muscle group per ISO week (from the backend)."""
     days = int(args.get("days", 90))
     data = backend_client.get("/analytics/muscle-balance", {"days": days})
@@ -262,7 +260,7 @@ def _period_bounds(start_date: str, end_date: str) -> tuple[str, str] | dict:
     return start.isoformat(), (end + timedelta(days=1)).isoformat()
 
 
-def get_workout_count_in_period(args: dict, user_id: str, db) -> dict:
+def get_workout_count_in_period(args: dict) -> dict:
     """Count workouts between two dates (inclusive). Dates as YYYY-MM-DD."""
     start_date: str = args.get("start_date", "")
     end_date: str = args.get("end_date", "")
@@ -277,7 +275,7 @@ def get_workout_count_in_period(args: dict, user_id: str, db) -> dict:
     return {"count": count, "start_date": start_date, "end_date": end_date}
 
 
-def get_workouts_in_period(args: dict, user_id: str, db) -> list:
+def get_workouts_in_period(args: dict) -> list:
     """Return workouts with full exercise detail between two dates (inclusive)."""
     start_date: str = args.get("start_date", "")
     end_date: str = args.get("end_date", "")
@@ -303,7 +301,7 @@ def get_workouts_in_period(args: dict, user_id: str, db) -> list:
     return result
 
 
-def get_user_profile(args: dict, user_id: str, db) -> dict:
+def get_user_profile(args: dict) -> dict:
     """Return the user's profile plus their latest weight/body fat."""
     profile = backend_client.get("/auth/me")
     if backend_client.is_error(profile):
@@ -321,7 +319,7 @@ def get_user_profile(args: dict, user_id: str, db) -> dict:
     }
 
 
-def get_weight_logs(args: dict, user_id: str, db) -> dict:
+def get_weight_logs(args: dict) -> dict:
     """Return the user's weight and body fat history (from the backend)."""
     days = int(args.get("days", 90))
     cutoff = days_cutoff_str(days)
@@ -349,7 +347,7 @@ def get_weight_logs(args: dict, user_id: str, db) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def get_workout_frequency(args: dict, user_id: str, db) -> dict:
+def get_workout_frequency(args: dict) -> dict:
     """Workouts per ISO week (zero-filled) plus total and weekly average."""
     days = bounded_days(args, 90)
     data = backend_client.get("/analytics/workout-frequency", {"days": days})
@@ -362,7 +360,7 @@ def get_workout_frequency(args: dict, user_id: str, db) -> dict:
     return {"weeks": weeks, "total_workouts": total, "avg_per_week": avg, "period_days": days}
 
 
-def get_volume_trend(args: dict, user_id: str, db) -> dict:
+def get_volume_trend(args: dict) -> dict:
     """Total training volume (kg) per session, chronologically, with totals."""
     days = bounded_days(args, 90)
     data = backend_client.get("/analytics/volume-trend", {"days": days})
@@ -385,7 +383,7 @@ def get_volume_trend(args: dict, user_id: str, db) -> dict:
     }
 
 
-def get_session_durations(args: dict, user_id: str, db) -> dict:
+def get_session_durations(args: dict) -> dict:
     """Duration in minutes of each session, with average, min and max."""
     days = bounded_days(args, 90)
     data = backend_client.get("/analytics/session-durations", {"days": days})
@@ -403,7 +401,7 @@ def get_session_durations(args: dict, user_id: str, db) -> dict:
     }
 
 
-def get_workout_detail(args: dict, user_id: str, db) -> dict:
+def get_workout_detail(args: dict) -> dict:
     """Full detail of one workout by id (ids come from get_workouts)."""
     workout_id = str(args.get("workout_id") or "").strip()
     if not workout_id:
