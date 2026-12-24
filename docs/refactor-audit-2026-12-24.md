@@ -4,6 +4,10 @@ Scope: `ai-server/` and `gymhub-mcp/` at `origin/main` `5c80025` (about 3,000 li
 ai-server tests). Goal: modularization without changing behavior. Pass 1 is the ranked list below; items marked
 **pass 1** are done in the PRs of this pass, the rest is the backlog for pass 2.
 
+Pass 1 branches: `chore/mcp-openapi-snapshot-18a574c`, `refactor/mcp-split-read-tools`, `refactor/ai-split-chat`,
+`refactor/config-modules` (stacked on the chat split: both touch `chat.py`) and `refactor/mcp-drop-unused-params`
+(stacked on the read-tools split).
+
 ## Findings
 
 ### God modules
@@ -67,7 +71,7 @@ ai-server tests). Goal: modularization without changing behavior. Pass 1 is the 
 | 1 | Split `read_tools.py` by domain behind a compatibility facade | High: biggest file, every tool change touches it | Low: moves only; the AST guard in `test_server.py` has to follow the real module | **1** |
 | 2 | Split `chat.py` (prompt, data loading with one safe-get helper, MCP bridge) | High: the file that changes most | Low-medium: tests patch names on `chat`, so the generator and routes stay there | **1** |
 | 3 | One `config.py` per process for env reads, including the `AI_URL` chain | Medium | Low if reads stay lazy (tests set env at runtime) | **1** |
-| 4 | Drop the unused `user_id, db` parameters from the read tools | Medium: removes noise from 29 tools and 300 test calls | Low but wide (mechanical edit of tests) | 2 |
+| 4 | Drop the unused `user_id, db` parameters from the read tools | Medium: removes noise from 29 tools and 300 test calls | Low but wide (mechanical edit of tests) | **1** (follow-up: `GYMHUB_USER_ID` is still injected into the MCP subprocess and read by nobody) |
 | 5 | Share the backend-client transport core between the two processes | Medium | Medium: packaging of a subprocess started by path | 2 |
 | 6 | Wrappers generated from tool metadata (remove `server.py` boilerplate) | Medium | Medium-high: docstrings are the model-facing schema | 2 |
 | 7 | `save_memory` / `get_memories` through a small ai-server client | Low | Low | 2 |
