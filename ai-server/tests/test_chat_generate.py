@@ -373,3 +373,16 @@ async def test_cancellation_inside_a_tool_call_is_not_swallowed(stack, monkeypat
     stack.install(FakeGemini([Turn(chunk(call("get_workouts")))]))
     with pytest.raises(asyncio.CancelledError):
         await stack.run()
+
+
+async def test_the_prompt_carries_the_language_of_the_profile(stack):
+    stack.backend.user = {**stack.backend.user, "locale": "en"}
+    gemini = stack.install(FakeGemini([Turn(chunk(text("Hi")))]))
+    await stack.run()
+    assert "Responde siempre en English" in gemini.requests[0][2].system_instruction
+
+
+async def test_a_profile_without_locale_keeps_the_default_language_rule(stack):
+    gemini = stack.install(FakeGemini([Turn(chunk(text("Hola")))]))
+    await stack.run()
+    assert "Responde siempre en" not in gemini.requests[0][2].system_instruction
