@@ -177,7 +177,7 @@ def test_add_set_resends_a_legacy_row_as_the_old_pair(fake):
 def _history(fake, rows):
     fake.set(RESOLVE, matched(_entry()))
     fake.set("/analytics/exercise-history/ex-1", rows)
-    return read_tools.get_exercise_history({"exercise_name": "Press Banca", "days": 3650}, "u", None)
+    return read_tools.get_exercise_history({"exercise_name": "Press Banca", "days": 3650})
 
 
 def _hrow(day="2026-06-21", **fields):

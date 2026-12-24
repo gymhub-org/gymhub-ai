@@ -59,14 +59,14 @@ def test_hand_written_response_shapes_are_removed_once_the_backend_types_them(ke
 def test_a_fixture_with_an_invented_field_is_rejected(fake):
     fake.set("/analytics/frequency", [{"exercise": "Press Banca", "muscle": "pecho", "sessions": 4}])
     with pytest.raises(ContractViolation, match="exercise"):
-        read_tools.get_exercise_frequency({}, "u", None)
+        read_tools.get_exercise_frequency({})
     fake.violations.clear()
 
 
 def test_a_fixture_with_a_mistyped_field_is_rejected(fake):
     fake.set("/analytics/summary", {"workout_count": "five"})
     with pytest.raises(ContractViolation, match="not of type 'integer'"):
-        read_tools.get_analytics_summary({}, "u", None)
+        read_tools.get_analytics_summary({})
     fake.violations.clear()
 
 
@@ -74,7 +74,7 @@ def test_a_removed_field_is_rejected(fake):
     """``fitbit_data`` was replaced by ``health_data``: no backend response has it any more."""
     fake.set("/workouts/w-1", {"id": "w-1", "fitbit_data": {"calories": 400}})
     with pytest.raises(ContractViolation, match="fitbit_data"):
-        read_tools.get_workout_detail({"workout_id": "w-1"}, "u", None)
+        read_tools.get_workout_detail({"workout_id": "w-1"})
     fake.violations.clear()
 
 
