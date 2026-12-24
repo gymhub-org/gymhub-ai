@@ -24,6 +24,8 @@ WRITE_TOOLS = {
     "save_memory", "log_weight", "delete_weight_log", "request_exercise",
 }
 MODULES = {"read_tools": read_tools, "write_tools": write_tools}
+# Modules whose tools ``read_tools`` re-exports.
+TOOL_MODULES = ("catalog_read_tools", "insight_tools")
 
 
 def _tools():
@@ -44,8 +46,13 @@ def _wrapper_targets() -> dict[str, tuple[str, str]]:
 
 def _keys_read(module: str, function: str) -> tuple[set, set]:
     """(all keys, keys that are required) the tool function reads from ``args``."""
-    tree = ast.parse((ROOT / f"{module}.py").read_text())
-    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == function)
+    # The tool may live in a module that ``read_tools`` only re-exports.
+    fn = next(
+        n
+        for name in (module, *TOOL_MODULES)
+        for n in ast.parse((ROOT / f"{name}.py").read_text()).body
+        if isinstance(n, ast.FunctionDef) and n.name == function
+    )
     every, required = set(), set()
     for node in ast.walk(fn):
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
@@ -56,7 +63,7 @@ def _keys_read(module: str, function: str) -> tuple[set, set]:
                 and isinstance(node.slice, ast.Constant)):
             every.add(node.slice.value)
             required.add(node.slice.value)
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_bounded_days":
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "bounded_days":
             every.add("days")
     return every, required
 
