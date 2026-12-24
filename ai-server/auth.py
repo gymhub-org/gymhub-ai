@@ -2,11 +2,12 @@ import os
 from dataclasses import dataclass
 
 import httpx
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 
 import backend_client
+from messages import ApiError, request_locale
 
 SECRET_KEY = os.getenv("SECRET_KEY") or ""
 if not SECRET_KEY:
@@ -21,33 +22,37 @@ class AuthUser:
     name: str
     token: str
     is_root: bool = False
+    # The profile language ("es" | "en"), None when the user has not chosen one.
+    locale: str | None = None
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme)) -> AuthUser:
+async def get_current_user(request: Request, token: str = Depends(oauth2_scheme)) -> AuthUser:
+    lang = request_locale(request)
     # Decode locally to reject malformed/expired tokens fast…
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         email: str = payload.get("sub")
         if not email:
-            raise HTTPException(status_code=401, detail="Token inválido")
+            raise ApiError(401, "AUTH_INVALID_TOKEN", lang)
     except JWTError:
-        raise HTTPException(status_code=401, detail="Token inválido")
+        raise ApiError(401, "AUTH_INVALID_TOKEN", lang)
 
     # …then resolve the user via the backend so the AI server never reads the DB.
     try:
         me = backend_client.get("/auth/me", token)
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-        raise HTTPException(status_code=401 if status == 401 else 502, detail="No se pudo validar el usuario")
+        raise ApiError(401 if status == 401 else 502, "AUTH_VALIDATION_FAILED", lang)
     except Exception:
-        raise HTTPException(status_code=502, detail="Backend no disponible")
+        raise ApiError(502, "AUTH_BACKEND_UNAVAILABLE", lang)
 
     if not me or not me.get("id"):
-        raise HTTPException(status_code=401, detail="Usuario no encontrado")
+        raise ApiError(401, "AUTH_USER_NOT_FOUND", lang)
 
     return AuthUser(
         id=me["id"],
         name=me.get("name") or email,
         token=token,
         is_root=bool(me.get("is_root")),
+        locale=me.get("locale") if me.get("locale") in ("es", "en") else None,
     )
