@@ -37,10 +37,9 @@ def _trend(values: list[float]) -> str:
     return "up" if change > 0.05 else "down" if change < -0.05 else "flat"
 
 
-def _plain(text, default: str) -> str:
-    """Model-written text as a plain, short line (no markup, no URLs); ``default`` when nothing is left."""
-    cleaned = " ".join(_MARKUP.sub("", str(text or "")).split())[:MAX_TEXT].strip()
-    return cleaned or default
+def _plain(text) -> str:
+    """Model-written text as a plain, short line (no markup, no URLs); ``""`` when nothing is left."""
+    return " ".join(_MARKUP.sub("", str(text or "")).split())[:MAX_TEXT].strip()
 
 
 def _volume_trend(rows: list[dict], days: int) -> tuple[list[dict], str]:
@@ -98,16 +97,13 @@ def _session_duration(rows: list[dict], days: int) -> tuple[list[dict], str]:
     )
 
 
-# chart_id -> (backend route, neutral title, neutral alt, builder of (points, summary))
+# chart_id -> (backend route, builder of (points, summary)). Titles and alts are the model's (in the user's
+# language); when it gives none the ai-server fills them, because only it knows the locale.
 CHARTS = {
-    "volume_trend": ("/analytics/volume-trend", "Training volume", "Training volume per session over time",
-                     _volume_trend),
-    "muscle_balance": ("/analytics/muscle-balance", "Muscle balance", "Training volume per muscle group by week",
-                       _muscle_balance),
-    "workout_frequency": ("/analytics/workout-frequency", "Workouts per week",
-                          "Number of workouts per week over time", _workout_frequency),
-    "session_duration": ("/analytics/session-durations", "Session duration",
-                         "Duration of each training session over time", _session_duration),
+    "volume_trend": ("/analytics/volume-trend", _volume_trend),
+    "muscle_balance": ("/analytics/muscle-balance", _muscle_balance),
+    "workout_frequency": ("/analytics/workout-frequency", _workout_frequency),
+    "session_duration": ("/analytics/session-durations", _session_duration),
 }
 
 
@@ -116,7 +112,7 @@ def show_chart(args: dict) -> dict:
     chart_id = args.get("chart_id")
     if not isinstance(chart_id, str) or chart_id not in CHARTS:
         return {"error": f"chart_id must be one of: {', '.join(CHARTS)}"}
-    route, default_title, default_alt, build = CHARTS[chart_id]
+    route, build = CHARTS[chart_id]
     days = min(bounded_days(args, 90), MAX_PERIOD_DAYS)
 
     data = backend_client.get(route, {"days": days})
@@ -125,18 +121,15 @@ def show_chart(args: dict) -> dict:
     points, summary = build(data if isinstance(data, list) else [], days)
     points = points[-MAX_POINTS:]
 
-    return {
-        "summary": summary,
-        "card": {
-            "kind": "chart",
-            "version": 1,
-            "data": {
-                "chart_id": chart_id,
-                "title": _plain(args.get("title"), default_title),
-                "alt": _plain(args.get("alt"), default_alt),
-                "period_days": days,
-                "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-                "points": points,
-            },
-        },
+    data = {
+        "chart_id": chart_id,
+        "period_days": days,
+        "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "points": points,
     }
+    title, alt = _plain(args.get("title")), _plain(args.get("alt"))
+    if title:
+        data["title"] = title
+    if alt:
+        data["alt"] = alt
+    return {"summary": summary, "card": {"kind": "chart", "version": 1, "data": data}}

@@ -74,10 +74,12 @@ def test_a_chart_without_data_is_still_a_card_and_says_so(fake):
     assert "no data" in out["summary"].lower()
 
 
-def test_title_and_alt_have_neutral_defaults(fake):
-    out = card_tools.show_chart({"chart_id": "workout_frequency"})
-    data = out["card"]["data"]
-    assert data["title"] and data["alt"]
+def test_title_and_alt_are_left_out_when_the_model_gives_none(fake):
+    """The ai-server fills them in the user's language: the tool knows no locale and writes no English."""
+    data = card_tools.show_chart({"chart_id": "workout_frequency"})["card"]["data"]
+    assert "title" not in data and "alt" not in data
+    blank = card_tools.show_chart({"chart_id": "workout_frequency", "title": " ", "alt": "<b></b>"})["card"]["data"]
+    assert "title" not in blank and "alt" not in blank
 
 
 def test_title_and_alt_are_limited_to_plain_short_text(fake):
