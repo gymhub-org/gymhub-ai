@@ -157,7 +157,9 @@ async def _generate(
                 gemini_tools = _mcp_to_genai_tools(listed)
 
                 config = genai_types.GenerateContentConfig(
-                    system_instruction=_system_prompt(user.name, memories, recent_workouts, locale),
+                    system_instruction=_system_prompt(
+                        user.name, memories, recent_workouts, locale, cards=collector.enabled
+                    ),
                     tools=gemini_tools,
                     temperature=0.7,
                     max_output_tokens=2048,

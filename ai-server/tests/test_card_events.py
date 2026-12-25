@@ -133,3 +133,15 @@ def test_the_switch_defaults_to_off(monkeypatch):
     assert settings.chat_cards_enabled() is False
     monkeypatch.setenv("CHAT_CARDS_ENABLED", "true")
     assert settings.chat_cards_enabled() is True
+
+
+async def test_the_model_is_taught_the_card_tools_only_when_the_switch_is_on(stack, monkeypatch):
+    monkeypatch.setenv("CHAT_CARDS_ENABLED", "true")
+    gemini = stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    await stack.run()
+    assert "show_chart" in gemini.requests[0][2].system_instruction
+
+    monkeypatch.delenv("CHAT_CARDS_ENABLED")
+    gemini = stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    await stack.run()
+    assert "show_chart" not in gemini.requests[0][2].system_instruction
