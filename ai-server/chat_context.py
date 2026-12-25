@@ -55,10 +55,16 @@ def load_memories(token: str) -> list[dict]:
     return _read(token, "/assistant/memory", "memories", [])
 
 
+def load_profile_locale(token: str) -> str | None:
+    """The user's profile language as stored (``es``, ``en``, ``tr``...), or ``None`` when unset or unreadable."""
+    locale = _read(token, "/auth/me", "the profile locale", {}).get("locale")
+    return locale if isinstance(locale, str) else None
+
+
 def load_locale(token: str) -> str | None:
     """The user's profile language (``es`` or ``en``), or ``None`` when unset, unsupported or unreadable."""
-    locale = _read(token, "/auth/me", "the profile locale", {}).get("locale")
-    return locale if isinstance(locale, str) and locale in SUPPORTED_LOCALES else None
+    locale = load_profile_locale(token)
+    return locale if locale in SUPPORTED_LOCALES else None
 
 
 def load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict]:

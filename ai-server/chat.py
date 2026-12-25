@@ -16,18 +16,20 @@ from pydantic import BaseModel
 
 import backend_client
 import card_events
+import card_texts
 import messages
 import settings
 from auth import AuthUser, get_current_user
 from chat_context import (
     get_usage as _get_usage,
     load_history as _load_history,
-    load_locale as _load_locale,
+    load_locale as _load_locale,  # noqa: F401  (the tests read it from here)
+    load_profile_locale as _load_profile_locale,
     load_memories as _load_memories,
     load_recent_workouts as _load_recent_workouts,
     save_msg as _save_msg,
 )
-from chat_prompt import system_prompt as _system_prompt
+from chat_prompt import SUPPORTED_LOCALES, system_prompt as _system_prompt
 from mcp_bridge import (
     build_mcp_env as _build_mcp_env,
     json_schema_to_genai as _json_schema_to_genai,  # noqa: F401  (kept importable from chat)
@@ -131,12 +133,16 @@ async def _generate(
     try:
         memories = await asyncio.to_thread(_load_memories, user.token)
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
-        locale = await asyncio.to_thread(_load_locale, user.token)
+        profile_locale = await asyncio.to_thread(_load_profile_locale, user.token)
+        locale = profile_locale if profile_locale in SUPPORTED_LOCALES else None
         # The profile language, else the request's: the answer and its errors follow it.
         locale = messages.pick_locale(locale, http_request.headers.get("accept-language"))
 
         mcp_env = _build_mcp_env(user)
-        collector = card_events.CardCollector(settings.chat_cards_enabled())
+        collector = card_events.CardCollector(
+            settings.chat_cards_enabled(),
+            card_texts.pick_locale(profile_locale, http_request.headers.get("accept-language")),
+        )
 
         client = _get_client()
 
@@ -157,7 +163,9 @@ async def _generate(
                 gemini_tools = _mcp_to_genai_tools(listed)
 
                 config = genai_types.GenerateContentConfig(
-                    system_instruction=_system_prompt(user.name, memories, recent_workouts, locale),
+                    system_instruction=_system_prompt(
+                        user.name, memories, recent_workouts, locale, cards=collector.enabled
+                    ),
                     tools=gemini_tools,
                     temperature=0.7,
                     max_output_tokens=2048,

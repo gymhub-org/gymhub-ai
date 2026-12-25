@@ -20,6 +20,7 @@ def system_prompt(
     memories: list[dict] | None = None,
     recent_workouts: list[dict] | None = None,
     locale: str | None = None,
+    cards: bool = False,
 ) -> str:
     """The prompt is written in English; the language of the answer is the user's (``locale``)."""
     language = locale if locale in SUPPORTED_LOCALES else "en"
@@ -50,6 +51,19 @@ def system_prompt(
     else:
         language_rule = "- Answer in the user's language.\n"
 
+    cards_text = ""
+    if cards:
+        cards_text = (
+            "\n\nCharts:\n"
+            "- When a chart shows the numbers better than words (progress, trend, balance, frequency, "
+            "durations), call show_chart instead of listing the numbers.\n"
+            "- The chart is already on screen when the function returns: comment it in one or two "
+            "sentences and do not repeat its numbers. Use the summary the function gives you.\n"
+            "- Pass title (short) and alt (one sentence saying what the chart shows: type and period) in "
+            "the user's language. Never put figures you have not seen in them.\n"
+            "- If the function returns card_shown false, answer in text with the data you have."
+        )
+
     return (
         f"You are GymChat, {name}'s personal fitness assistant. Today is {today}.\n\n"
         "You are a demanding but fair fitness coach — you use data to motivate and correct. "
@@ -75,6 +89,7 @@ def system_prompt(
         "- If asked about something unrelated to fitness, health, workouts "
         "or GymHub data, answer in the language you are answering in: "
         f"'{_OUT_OF_SCOPE[language]}'"
+        + cards_text
         + workouts_text
         + memory_text
     )

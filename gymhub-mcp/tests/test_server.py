@@ -13,6 +13,7 @@ import pathlib
 
 import pytest
 
+import card_tools
 import read_tools
 import server
 import write_tools
@@ -23,7 +24,7 @@ WRITE_TOOLS = {
     "create_workout", "add_set_to_workout", "sync_pending_cardio", "sync_health_to_workout",
     "save_memory", "log_weight", "delete_weight_log", "request_exercise",
 }
-MODULES = {"read_tools": read_tools, "write_tools": write_tools}
+MODULES = {"read_tools": read_tools, "write_tools": write_tools, "card_tools": card_tools}
 # Modules whose tools ``read_tools`` re-exports.
 TOOL_MODULES = ("catalog_read_tools", "insight_tools")
 
@@ -75,12 +76,12 @@ TARGETS = _wrapper_targets()
 DEAD_PARAMS: dict[str, set] = {}
 
 
-def test_there_are_38_tools_30_read_and_8_write():
+def test_there_are_39_tools_31_read_and_8_write():
     tools = _tools()
-    assert len(tools) == 38
+    assert len(tools) == 39
     assert set(tools) == set(TARGETS)
     assert WRITE_TOOLS <= set(tools)
-    assert len(set(tools) - WRITE_TOOLS) == 30
+    assert len(set(tools) - WRITE_TOOLS) == 31
 
 
 def test_every_wrapper_forwards_to_the_function_of_the_same_name():
@@ -165,6 +166,7 @@ SMOKE_ARGS = {
     "get_exercise_detail": {"exercise_name": "Press Banca"},
     "search_exercises": {"query": "press"},
     "get_weight_progress": {"exercise_name": "Press Banca"},
+    "show_chart": {"chart_id": "workout_frequency"},
     "get_workout_count_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workouts_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workout_detail": {"workout_id": "w-1"},

@@ -1,10 +1,11 @@
-"""GymHub MCP Server — exposes 36 tools (28 read + 8 write) over stdio."""
+"""GymHub MCP Server — exposes 39 tools (31 read + 8 write) over stdio."""
 
 from typing import Optional
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
+import card_tools
 import read_tools
 import settings
 import write_tools
@@ -14,6 +15,25 @@ load_dotenv()
 TOKEN: str = settings.gymhub_token()
 
 mcp = FastMCP("gymhub-mcp")
+
+
+# ---------------------------------------------------------------------------
+# Card tools (read-only: they build the data of a chat card; the user's click is the only write)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool()
+def show_chart(chart_id: str, days: int = 90, title: Optional[str] = None, alt: Optional[str] = None) -> dict:
+    """Muestra al usuario un gráfico de sus datos en el chat (ya queda en pantalla: coméntalo en una o dos frases).
+
+    chart_id: volume_trend (volumen por sesión), muscle_balance (volumen por músculo y semana),
+    workout_frequency (entrenamientos por semana) o session_duration (duración de las sesiones).
+    days: ventana hacia atrás (1–365).
+    title: título corto del gráfico, en el idioma del usuario.
+    alt: una frase en el idioma del usuario que diga qué muestra el gráfico (tipo y periodo), sin cifras que no hayas visto.
+    Los números salen del backend, nunca de ti. Devuelve un resumen con los datos clave para comentarlo.
+    """
+    return card_tools.show_chart({"chart_id": chart_id, "days": days, "title": title, "alt": alt})
 
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import card_events
 import settings
 from .test_cards import PR
-from .test_chat_generate import FakeGemini, FakeSession, Turn, call, chunk, kinds, stack, text  # noqa: F401
+from .test_chat_generate import FakeGemini, FakeRequest, FakeSession, Turn, call, chunk, kinds, stack, text  # noqa: F401
 
 
 def card_result(card=PR, summary="Bench PR: 85 kg."):
@@ -75,11 +75,14 @@ async def test_the_assistant_message_is_saved_with_its_cards(stack, prime, cards
     assert saved == [[events[2]["card"]]]
 
 
-async def test_without_text_the_content_falls_back_to_the_card_summary(stack, prime, cards_on):
-    stack.install(FakeGemini([Turn(chunk(call("show_pr"))), Turn(chunk(text("   ")))]))
-    prime["show_pr"] = card_result()
-    await stack.run()
-    assert [m["content"] for m in stack.backend.history if m["role"] == "assistant"] == ["Bench PR: 85 kg."]
+async def test_without_text_the_content_is_a_short_line_in_the_users_language(stack, prime, cards_on):
+    for locale, line in (("es", "Aquí lo tienes."), ("en", "Here it is."), ("tr", "İşte burada.")):
+        stack.backend.history.clear()
+        stack.backend.user = {**stack.backend.user, "locale": locale}
+        stack.install(FakeGemini([Turn(chunk(call("show_pr"))), Turn(chunk(text("   ")))]))
+        prime["show_pr"] = card_result()
+        await stack.run()
+        assert [m["content"] for m in stack.backend.history if m["role"] == "assistant"] == [line]
 
 
 async def test_an_invalid_card_is_dropped_and_the_model_is_told(stack, prime, cards_on, caplog):
@@ -133,3 +136,52 @@ def test_the_switch_defaults_to_off(monkeypatch):
     assert settings.chat_cards_enabled() is False
     monkeypatch.setenv("CHAT_CARDS_ENABLED", "true")
     assert settings.chat_cards_enabled() is True
+
+
+async def test_the_model_is_taught_the_card_tools_only_when_the_switch_is_on(stack, monkeypatch):
+    monkeypatch.setenv("CHAT_CARDS_ENABLED", "true")
+    gemini = stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    await stack.run()
+    assert "show_chart" in gemini.requests[0][2].system_instruction
+
+    monkeypatch.delenv("CHAT_CARDS_ENABLED")
+    gemini = stack.install(FakeGemini([Turn(chunk(text("ok")))]))
+    await stack.run()
+    assert "show_chart" not in gemini.requests[0][2].system_instruction
+
+
+CHART = {"kind": "chart", "version": 1, "data": {
+    "chart_id": "workout_frequency", "period_days": 90, "as_of": "2026-12-24",
+    "points": [{"week": "2026-12-07", "count": 3}],
+}}
+
+
+async def _chart_title_and_alt(stack, prime, locale, accept=None, **given):
+    stack.backend.user = {**stack.backend.user, "locale": locale}
+    stack.install(FakeGemini([Turn(chunk(call("show_chart"))), Turn(chunk(text("ok")))]))
+    card = {**CHART, "data": {**CHART["data"], **given}}
+    prime["show_chart"] = card_result(card)
+    events = await stack.run(request=FakeRequest(accept_language=accept) if accept else None)
+    data = next(e for e in events if e["type"] == "card")["card"]["data"]
+    return data["title"], data["alt"]
+
+
+async def test_a_chart_without_title_or_alt_gets_them_in_the_users_language(stack, prime, cards_on):
+    assert await _chart_title_and_alt(stack, prime, "es") == (
+        "Entrenamientos por semana", "Entrenamientos por semana: últimos 90 días")
+    assert await _chart_title_and_alt(stack, prime, "en") == (
+        "Workouts per week", "Workouts per week: last 90 days")
+    assert await _chart_title_and_alt(stack, prime, "tr") == (
+        "Haftalık antrenman", "Haftalık antrenman: son 90 gün")
+
+
+async def test_without_a_profile_language_the_accept_language_header_decides(stack, prime, cards_on):
+    title, _ = await _chart_title_and_alt(stack, prime, None, accept="tr-TR,tr;q=0.9")
+    assert title == "Haftalık antrenman"
+    title, _ = await _chart_title_and_alt(stack, prime, None, accept="fr")
+    assert title == "Entrenamientos por semana"  # Spanish is the default
+
+
+async def test_the_title_and_alt_the_model_wrote_are_kept(stack, prime, cards_on):
+    assert await _chart_title_and_alt(stack, prime, "es", title="Mi constancia", alt="Semanas de entreno") == (
+        "Mi constancia", "Semanas de entreno")

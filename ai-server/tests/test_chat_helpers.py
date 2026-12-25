@@ -212,3 +212,12 @@ def test_load_locale_survives_a_backend_error(monkeypatch):
         raise RuntimeError("down")
     monkeypatch.setattr(chat.backend_client, "get", boom)
     assert chat._load_locale("tok") is None
+
+
+def test_the_prompt_teaches_show_chart_only_when_cards_are_on():
+    off = chat._system_prompt("Ana")
+    on = chat._system_prompt("Ana", cards=True)
+    assert "show_chart" not in off
+    assert "show_chart" in on
+    # The chart is already on screen: the text comments it, and the model never writes the numbers.
+    assert "already on screen" in on and "title" in on and "alt" in on
