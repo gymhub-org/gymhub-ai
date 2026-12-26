@@ -74,6 +74,23 @@ def _unwrap_exc(exc: BaseException) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Memory confirmation
+# ---------------------------------------------------------------------------
+
+def _memory_event(tool_name: str, result_text: str) -> dict | None:
+    """The ``memory_pending`` event for a proposed memory, which only the user can store."""
+    if tool_name != "save_memory":
+        return None
+    try:
+        result = json.loads(result_text)
+    except ValueError:
+        return None
+    if not isinstance(result, dict) or result.get("pending_confirmation") is not True:
+        return None
+    return {"type": "memory_pending", "memory": result.get("memory")}
+
+
+# ---------------------------------------------------------------------------
 # Rate limit: recording the user's message
 # ---------------------------------------------------------------------------
 
@@ -273,6 +290,9 @@ async def _generate(
                             result_text, card_event = collector.handle(fn_name, result_text)
                             if card_event:
                                 yield f"data: {json.dumps(card_event, ensure_ascii=False)}\n\n"
+                            memory_event = _memory_event(fn_name, result_text)
+                            if memory_event:
+                                yield f"data: {json.dumps(memory_event, ensure_ascii=False)}\n\n"
                             fn_responses.append(
                                 genai_types.Part(
                                     function_response=genai_types.FunctionResponse(

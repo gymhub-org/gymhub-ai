@@ -144,20 +144,28 @@ def sync_health_to_workout(args: dict, token: str) -> dict:
     }
 
 
+# The limits of the backend, checked here so the user is never offered a memory that cannot be stored.
+MAX_MEMORY_KEY_LEN = 100
+MAX_MEMORY_VALUE_LEN = 500
+
+
 def save_memory(args: dict, token: str) -> dict:
-    """Save a memory fact for the current user via the ai-server."""
-    ai_url = settings.ai_url()
-    try:
-        r = httpx.post(
-            f"{ai_url}/chat/memory",
-            json={"key": args["key"], "value": args["value"]},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=10.0,
-        )
-        r.raise_for_status()
-        return r.json()
-    except Exception as exc:
-        return {"error": str(exc)}
+    """Propose a memory fact. Nothing is stored: only the user can do that, from the app.
+
+    A memory can be health data (an injury), so the model cannot save one on its own.
+    """
+    key = str(args.get("key") or "").strip()
+    value = str(args.get("value") or "").strip()
+    if not key or not value:
+        return {"error": "key and value are required"}
+    if len(key) > MAX_MEMORY_KEY_LEN or len(value) > MAX_MEMORY_VALUE_LEN:
+        return {"error": f"key is limited to {MAX_MEMORY_KEY_LEN} characters and value to {MAX_MEMORY_VALUE_LEN}"}
+    return {
+        "pending_confirmation": True,
+        "saved": False,
+        "memory": {"key": key, "value": value},
+        "message": "Not saved. The app asks the user to confirm and only their answer there stores it.",
+    }
 
 
 def get_memories(args: dict, token: str) -> dict:

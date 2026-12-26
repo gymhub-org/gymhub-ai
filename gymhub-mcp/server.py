@@ -415,14 +415,15 @@ def sync_health_to_workout(workout_id: str) -> dict:
 
 @mcp.tool()
 def save_memory(key: str, value: str) -> dict:
-    """Guarda un hecho importante sobre el usuario en memoria persistente.
+    """Propone guardar un hecho sobre el usuario en memoria. NO lo guarda: la app le pide confirmación.
 
-    Úsalo cuando el usuario mencione objetivos, lesiones, preferencias o cualquier
-    información relevante sobre sí mismo. Si ya existe una memoria con esa clave,
-    se actualiza con el nuevo valor.
+    Llámala solo después de que el usuario haya dicho claramente que sí quiere que lo recuerdes
+    (objetivos, lesiones, preferencias...). Nunca digas que ya está guardado: se guarda únicamente
+    cuando el usuario lo acepta en pantalla. Si ya existe una memoria con esa clave, al aceptar se
+    actualiza con el nuevo valor.
 
-    key: etiqueta corta, e.g. 'objetivo', 'lesion_hombro', 'dias_entrenamiento'
-    value: descripción, e.g. 'ganar masa muscular', 'lesión en hombro izquierdo'
+    key: etiqueta corta (máx. 100), e.g. 'objetivo', 'lesion_hombro', 'dias_entrenamiento'
+    value: descripción (máx. 500), e.g. 'ganar masa muscular', 'lesión en hombro izquierdo'
     """
     return write_tools.save_memory({"key": key, "value": value}, TOKEN)
 

@@ -26,7 +26,8 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
 - **`card_texts.py`** — texts the server puts on a card in es, en and tr: default chart title and alt, and the short line stored as the message text when the model writes none. The language is the profile's, else `Accept-Language`, else Spanish.
 - **`card_events.py`** — `CardCollector` turns a tool result `{summary, card}` into a `card` SSE event (the model only gets `{summary, card_shown, card_kind}`), drops invalid or surplus cards (max 4 per turn) and gives each tool a `status` code. The cards are saved with the assistant message. Everything is off unless `CHAT_CARDS_ENABLED` is true: no card tool is listed to the model and no `card`/`status` event is sent.
 - **`chat.py`** — routes, the streaming generator and the rate-limit lock; it imports the three modules above (under their old private names, which the tests use). Endpoints (all persistence delegated to the backend):
-  - `POST /chat` — first reads `GET /users/me/consents`: without `ai_chat` it answers 403 `{"detail": {"code": "consent_required", "purpose": "ai_chat"}}` before anything is counted or sent. Without `ai_health_data` the chat works with no health tool listed or executable, no memories, no health fields in tool results and no earlier assistant answers. Consents that cannot be read count as not granted. Then, under a per-user lock, checks the rate limit via `GET /assistant/usage` and counts the message with `POST /assistant/history` (503 if it cannot be counted, 429 if the backend refuses it), then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `error`, `done`.
+  - `POST /chat` — first reads `GET /users/me/consents`: without `ai_chat` it answers 403 `{"detail": {"code": "consent_required", "purpose": "ai_chat"}}` before anything is counted or sent. Without `ai_health_data` the chat works with no health tool listed or executable, no memories, no health fields in tool results and no earlier assistant answers. Consents that cannot be read count as not granted. Then, under a per-user lock, checks the rate limit via `GET /assistant/usage` and counts the message with `POST /assistant/history` (503 if it cannot be counted, 429 if the backend refuses it), then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `memory_pending`, `error`, `done`.
+  - Saving a memory needs the user: `save_memory` stores nothing and the stream sends `{"type": "memory_pending", "memory": {"key", "value"}}`. The app accepts with `POST /chat/memory` and that same `{key, value}`; rejecting is just dismissing it, there is nothing to call. A proposal is not kept across reloads.
   - `GET`/`DELETE /chat/history` — proxy to `/assistant/history`.
   - `GET`/`POST /chat/memory`, `DELETE /chat/memory/{id}` — proxy to `/assistant/memory`.
   - `GET /chat/usage` — proxies `/assistant/usage` (`{used, limit, reset_at, is_root}`).
@@ -86,7 +87,7 @@ Model Context Protocol server launched as a subprocess by `ai-server` (one insta
 | `add_set_to_workout` | write | Append a set (set-model fields or legacy pair) to an existing workout; stored sets are re-sent without losing reps or distance |
 | `sync_pending_cardio` | write | Upload pending cardio workouts to Google Calendar |
 | `sync_health_to_workout` | write | Associate Google Health data with a specific workout |
-| `save_memory` | write | Save a memory fact about the user |
+| `save_memory` | write | Propose a memory fact; nothing is stored until the user accepts it in the app |
 | `get_memories` | write | Retrieve all stored memories |
 | `log_weight` | write | Log/update body weight for a date |
 | `delete_weight_log` | write | Delete a weight log entry |

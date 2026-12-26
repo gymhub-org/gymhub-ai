@@ -72,7 +72,10 @@ def system_prompt(
         )
         memory_rule = (
             "- When the user mentions something relevant about themselves (injuries, goals, "
-            "preferences, limitations), save it with save_memory using a short, descriptive key.\n"
+            "preferences, limitations), offer to remember it and wait for a clear yes before calling "
+            "save_memory with a short, descriptive key.\n"
+            "- save_memory does not save: it shows the user a confirmation and only their answer there "
+            "stores it. Say what you are asking to remember and never say it is saved.\n"
         )
     else:
         access_text = (
