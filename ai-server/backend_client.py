@@ -7,6 +7,7 @@ since the AI server handles many users). Centralizing access here keeps the
 business rules and validation in the backend.
 """
 
+from typing import Any
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -32,7 +33,7 @@ def request(
     params: dict | None = None,
     json: dict | None = None,
     timeout: float = DEFAULT_TIMEOUT,
-):
+) -> Any:
     """Perform an authenticated request and return parsed JSON (or None on 204).
 
     Raises ``httpx.HTTPStatusError`` on a non-2xx response so callers can map it
@@ -62,13 +63,13 @@ def request(
     return resp.json()
 
 
-def get(path: str, token: str, params: dict | None = None, timeout: float = DEFAULT_TIMEOUT):
+def get(path: str, token: str, params: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return request("GET", path, token, params=params, timeout=timeout)
 
 
-def post(path: str, token: str, json: dict | None = None, timeout: float = DEFAULT_TIMEOUT):
+def post(path: str, token: str, json: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return request("POST", path, token, json=json, timeout=timeout)
 
 
-def delete(path: str, token: str, timeout: float = DEFAULT_TIMEOUT):
+def delete(path: str, token: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return request("DELETE", path, token, timeout=timeout)

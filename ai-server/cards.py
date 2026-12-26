@@ -7,7 +7,7 @@ that does not validate does not exist (``validate`` raises ``CardError``).
 
 import json
 import re
-from typing import Annotated, Literal, Union
+from typing import Any, Annotated, Literal, Union
 from uuid import UUID
 
 from pydantic import (
@@ -175,7 +175,7 @@ class QuickRepliesCard(_Strict):
     data: QuickRepliesData
 
 
-_CARD = TypeAdapter(
+_CARD: TypeAdapter[Any] = TypeAdapter(
     Annotated[
         Union[ChartCard, WeeklyPlanCard, PrCard, WorkoutSummaryCard, QuickRepliesCard],
         Field(discriminator="kind"),

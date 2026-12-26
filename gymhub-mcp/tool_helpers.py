@@ -30,7 +30,7 @@ def parse_exercise_value(value_str: str) -> float:
     return float(m.group(1)) if m else 0.0
 
 
-def duration_min_from_workout(w: dict):
+def duration_min_from_workout(w: dict) -> float | None:
     """Compute duration in minutes from a REST workout dict."""
     health = w.get("health_data") or {}
     dur_ms = health.get("duration_ms") or 0

@@ -43,7 +43,7 @@ app.include_router(chat_router)
 @app.exception_handler(ApiError)
 async def api_error_with_code(request, exc: ApiError):
     """``detail`` in the request language plus the stable ``code`` (and ``params``) of the error."""
-    body = {"detail": exc.detail, "code": exc.code}
+    body: dict[str, object] = {"detail": exc.detail, "code": exc.code}
     if exc.params:
         body["params"] = exc.params
     return JSONResponse(status_code=exc.status_code, content=body, headers=exc.headers)

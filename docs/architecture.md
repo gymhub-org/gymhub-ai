@@ -128,7 +128,7 @@ entry can be deleted.
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `.github/workflows/ci.yml` | PR to `main` only | `changes` (path filter), `commits` (PRs only), `test` (one call per changed package: ruff + pytest on Python 3.11, uv), `trivy-fs` (report only), `docker` (build + Trivy image scan, report only; only when the Dockerfile or requirements change), `ci-ok` (aggregator, the single required check) |
+| `.github/workflows/ci.yml` | PR to `main` only | `changes` (path filter), `commits` (PRs only), `test` (one call per changed package: ruff + pytest on Python 3.11, uv), `typecheck` (mypy on both packages, every PR; configuration and exclusions in each `mypy.ini`), `trivy-fs` (report only), `docker` (build + Trivy image scan, report only; only when the Dockerfile or requirements change), `ci-ok` (aggregator, the single required check) |
 | `.github/workflows/release.yml` | tag `vX.Y.Z` | calls the org reusable `reusable-release-image.yml`: tag validation (no tests re-run), native amd64/arm64 builds with a blocking Trivy scan each, multi-arch manifest `ghcr.io/gymhub-org/gymhub-ai:X.Y.Z` + `:latest`, GitHub Release, Dokploy deploy |
 
 The jobs are thin callers of the reusable workflows in `gymhub-org/.github` (pinned to a commit SHA;

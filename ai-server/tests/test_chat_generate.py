@@ -397,3 +397,10 @@ async def test_stream_errors_are_in_the_language_of_the_request(stack):
     stack.install(FakeGemini([Turn(at_start=RuntimeError("503 overloaded"))]))
     events = await stack.run(request=FakeRequest(accept_language="en"))
     assert events[1] == {"type": "error", "message": "The assistant failed. Try again.", "code": "CHAT_FAILED"}
+
+
+async def test_a_candidate_without_content_is_skipped(stack):
+    """Gemini answers so when it blocks a turn or runs out of tokens before writing."""
+    blocked = SimpleNamespace(candidates=[SimpleNamespace(content=None)])
+    stack.install(FakeGemini([Turn(blocked, chunk(text("ok")))]))
+    assert kinds(await stack.run()) == ["thinking", "text", "done"]

@@ -4,7 +4,7 @@ import logging
 import sys
 import time
 import weakref
-from typing import AsyncIterator
+from typing import AsyncIterator, cast
 
 import httpx
 from google import genai
@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
+from mcp.types import TextContent
 from pydantic import BaseModel
 
 import backend_client
@@ -162,9 +163,9 @@ async def _generate(
             history = health_consent.history_without_health(history)
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
         profile_locale = await asyncio.to_thread(_load_profile_locale, user.token)
-        locale = profile_locale if profile_locale in SUPPORTED_LOCALES else None
+        supported = profile_locale if profile_locale in SUPPORTED_LOCALES else None
         # The profile language, else the request's: the answer and its errors follow it.
-        locale = messages.pick_locale(locale, http_request.headers.get("accept-language"))
+        locale = messages.pick_locale(supported, http_request.headers.get("accept-language"))
 
         mcp_env = _build_mcp_env(user)
         collector = card_events.CardCollector(
@@ -237,10 +238,12 @@ async def _generate(
                             return
                         if not chunk.candidates:
                             continue
-                        for part in (chunk.candidates[0].content.parts or []):
+                        # A blocked or cut-off candidate comes without content.
+                        content = chunk.candidates[0].content
+                        for part in ((content.parts if content else None) or []):
                             if part.function_call and part.function_call.name:
                                 fn_parts.append(part)
-                            elif getattr(part, "text", ""):
+                            elif part.text:
                                 text_buf += part.text
                                 # Stream each token chunk to the client progressively.
                                 yield f"data: {json.dumps({'type': 'text', 'text': part.text})}\n\n"
@@ -251,8 +254,9 @@ async def _generate(
                         contents.append(genai_types.Content(role="model", parts=fn_parts))
                         fn_responses = []
                         for part in fn_parts:
-                            fn_name = part.function_call.name
-                            fn_args = dict(part.function_call.args or {})
+                            function_call = cast(genai_types.FunctionCall, part.function_call)
+                            fn_name = cast(str, function_call.name)
+                            fn_args = dict(function_call.args or {})
                             logger.debug("🔧 tool call → %s args=%s", fn_name, mask_args(fn_args))
                             if collector.enabled:
                                 code = card_events.status_code(fn_name)
@@ -264,7 +268,8 @@ async def _generate(
                                     result_text = json.dumps({"error": f"The tool {fn_name} is not available"})
                                 else:
                                     tool_result = await session.call_tool(fn_name, fn_args)
-                                    result_text = tool_result.content[0].text if tool_result.content else "{}"
+                                    block = tool_result.content[0] if tool_result.content else None
+                                    result_text = cast(TextContent, block).text if block else "{}"
                                     if not health_allowed:
                                         result_text = health_consent.strip_health(result_text)
                                 status = outcome(result_text)

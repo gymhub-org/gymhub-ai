@@ -166,7 +166,7 @@ def get_workout_count_in_period(start_date: str, end_date: str) -> dict:
 
 
 @mcp.tool()
-def get_workouts_in_period(start_date: str, end_date: str) -> list:
+def get_workouts_in_period(start_date: str, end_date: str) -> list | dict:
     """Devuelve los entrenamientos completos con ejercicios y series entre dos fechas.
 
     start_date / end_date: formato YYYY-MM-DD.

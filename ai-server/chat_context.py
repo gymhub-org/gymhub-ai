@@ -29,7 +29,7 @@ def load_history(token: str) -> list[dict]:
 
 
 def save_msg(token: str, role: str, content: str, cards: list[dict] | None = None) -> None:
-    body = {"role": role, "content": content}
+    body: dict[str, object] = {"role": role, "content": content}
     if cards:
         body["cards"] = cards
     try:
