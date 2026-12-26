@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import sys
+import time
 import weakref
 from typing import AsyncIterator
 
@@ -35,6 +36,7 @@ from mcp_bridge import (
     json_schema_to_genai as _json_schema_to_genai,  # noqa: F401  (kept importable from chat)
     mcp_to_genai_tools as _mcp_to_genai_tools,
 )
+from tool_logging import mask_args, outcome
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -222,26 +224,33 @@ async def _generate(
                         for part in fn_parts:
                             fn_name = part.function_call.name
                             fn_args = dict(part.function_call.args or {})
-                            # Debug trace: which tool ran and with what arguments.
-                            # The raw result can contain the user's health data, so
-                            # it is logged only at DEBUG (set LOG_LEVEL=DEBUG to see
-                            # the full payload); INFO keeps just the tool + args.
-                            logger.info("🔧 tool call → %s args=%s", fn_name, fn_args)
+                            logger.debug("🔧 tool call → %s args=%s", fn_name, mask_args(fn_args))
                             if collector.enabled:
                                 code = card_events.status_code(fn_name)
                                 yield f"data: {json.dumps({'type': 'status', 'code': code})}\n\n"
+                            started = time.monotonic()
                             try:
                                 tool_result = await session.call_tool(fn_name, fn_args)
                                 result_text = tool_result.content[0].text if tool_result.content else "{}"
+                                status = outcome(result_text)
                             except Exception as exc:
                                 # Hand the failure to the model so it can tell the user; the
                                 # loop (and its iteration cap) goes on. Cancellation is a
                                 # BaseException and still propagates.
-                                logger.exception("Tool %s failed for user %s", fn_name, user.id)
+                                # The message of the exception may quote the arguments, so
+                                # only its type is logged above DEBUG.
+                                logger.error(
+                                    "Tool %s failed for user %s: %s", fn_name, user.id, type(exc).__name__
+                                )
+                                logger.debug("Tool %s traceback", fn_name, exc_info=True)
+                                status = "error"
                                 result_text = json.dumps(
                                     {"error": f"The tool {fn_name} failed: {_unwrap_exc(exc)}"},
                                     ensure_ascii=False,
                                 )
+                            logger.info(
+                                "🔧 tool %s %s in %d ms", fn_name, status, (time.monotonic() - started) * 1000
+                            )
                             logger.debug("🔧 tool result ← %s: %s", fn_name, result_text)
                             result_text, card_event = collector.handle(fn_name, result_text)
                             if card_event:
