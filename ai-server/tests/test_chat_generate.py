@@ -133,9 +133,11 @@ def stack(monkeypatch, fake_backend):
         ns.gemini = gemini
         return gemini
 
-    async def run(request=None, history=None, message="¿cómo voy?"):
+    async def run(request=None, history=None, message="¿cómo voy?", health=True):
         events = []
-        async for raw in chat._generate(message, USER, request or FakeRequest(), history or []):
+        async for raw in chat._generate(
+            message, USER, request or FakeRequest(), history or [], health_allowed=health
+        ):
             assert raw.startswith("data: ") and raw.endswith("\n\n")
             events.append(json.loads(raw[len("data: "):]))
         return events

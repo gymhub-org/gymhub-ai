@@ -9,7 +9,7 @@ from typing import AsyncIterator
 import httpx
 from google import genai
 from google.genai import types as genai_types
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
@@ -18,11 +18,13 @@ from pydantic import BaseModel
 import backend_client
 import card_events
 import card_texts
+import health_consent
 import messages
 import settings
 from auth import AuthUser, get_current_user
 from chat_context import (
     get_usage as _get_usage,
+    load_consents as _load_consents,
     load_history as _load_history,
     load_locale as _load_locale,  # noqa: F401  (the tests read it from here)
     load_profile_locale as _load_profile_locale,
@@ -128,12 +130,19 @@ def _lang(request: Request, user: AuthUser) -> str:
 # ---------------------------------------------------------------------------
 
 async def _generate(
-    message: str, user: AuthUser, http_request: Request, history: list[dict]
+    message: str, user: AuthUser, http_request: Request, history: list[dict], health_allowed: bool = False
 ) -> AsyncIterator[str]:
-    """Stream the answer. ``history`` excludes ``message``, already stored and counted by ``chat``."""
+    """Stream the answer. ``history`` excludes ``message``, already stored and counted by ``chat``.
+
+    ``health_allowed`` is the user's ``ai_health_data`` consent; without it no health data is sent to Gemini.
+    """
     locale = messages.request_locale(http_request, user.locale)
     try:
-        memories = await asyncio.to_thread(_load_memories, user.token)
+        memories = []
+        if health_allowed:
+            memories = await asyncio.to_thread(_load_memories, user.token)
+        else:
+            history = health_consent.history_without_health(history)
         recent_workouts = await asyncio.to_thread(_load_recent_workouts, user.token)
         profile_locale = await asyncio.to_thread(_load_profile_locale, user.token)
         locale = profile_locale if profile_locale in SUPPORTED_LOCALES else None
@@ -160,13 +169,16 @@ async def _generate(
                 # While the switch is off the card tools do not exist for the model.
                 listed = [
                     t for t in tools_result.tools
-                    if collector.enabled or t.name not in card_events.CARD_TOOLS
+                    if (collector.enabled or t.name not in card_events.CARD_TOOLS)
+                    and (health_allowed or t.name in health_consent.NON_HEALTH_TOOLS)
                 ]
+                listed_names = {t.name for t in listed}
                 gemini_tools = _mcp_to_genai_tools(listed)
 
                 config = genai_types.GenerateContentConfig(
                     system_instruction=_system_prompt(
-                        user.name, memories, recent_workouts, locale, cards=collector.enabled
+                        user.name, memories, recent_workouts, locale,
+                        cards=collector.enabled, health=health_allowed,
                     ),
                     tools=gemini_tools,
                     temperature=0.7,
@@ -230,8 +242,14 @@ async def _generate(
                                 yield f"data: {json.dumps({'type': 'status', 'code': code})}\n\n"
                             started = time.monotonic()
                             try:
-                                tool_result = await session.call_tool(fn_name, fn_args)
-                                result_text = tool_result.content[0].text if tool_result.content else "{}"
+                                if not health_allowed and fn_name not in listed_names:
+                                    # Not listed is not enough: the model can still name it.
+                                    result_text = json.dumps({"error": f"The tool {fn_name} is not available"})
+                                else:
+                                    tool_result = await session.call_tool(fn_name, fn_args)
+                                    result_text = tool_result.content[0].text if tool_result.content else "{}"
+                                    if not health_allowed:
+                                        result_text = health_consent.strip_health(result_text)
                                 status = outcome(result_text)
                             except Exception as exc:
                                 # Hand the failure to the model so it can tell the user; the
@@ -285,7 +303,9 @@ async def _generate(
                     # it already gathered instead of failing outright.
                     try:
                         final_config = genai_types.GenerateContentConfig(
-                            system_instruction=_system_prompt(user.name, memories, recent_workouts, locale),
+                            system_instruction=_system_prompt(
+                                user.name, memories, recent_workouts, locale, health=health_allowed
+                            ),
                             temperature=0.7,
                             max_output_tokens=2048,
                         )
@@ -416,6 +436,11 @@ async def chat(
         logger.error("AI assistant not configured: set GEMINI_API_KEY")
         raise messages.ApiError(503, "CHAT_NOT_CONFIGURED", lang)
 
+    # Before the message is counted or anything is sent to Gemini.
+    consents = await asyncio.to_thread(_load_consents, user.token)
+    if health_consent.AI_CHAT not in consents:
+        raise HTTPException(403, detail={"code": "consent_required", "purpose": health_consent.AI_CHAT})
+
     # Check the allowance and count the message under one lock, before streaming, so
     # the message is counted even if the stream later fails and parallel requests
     # cannot both take the last free slot.
@@ -444,7 +469,10 @@ async def chat(
             raise messages.ApiError(503, "CHAT_COUNT_FAILED", lang)
 
     return StreamingResponse(
-        _generate(request.message, user, http_request, history),
+        _generate(
+            request.message, user, http_request, history,
+            health_allowed=health_consent.AI_HEALTH_DATA in consents,
+        ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

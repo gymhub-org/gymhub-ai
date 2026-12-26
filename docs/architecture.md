@@ -11,7 +11,7 @@ gymhub-mcp/   MCP server — GymHub tools exposed to the AI
 
 ## AI Server (`ai-server/`)
 
-Standalone FastAPI service on port 8000. **Never touches the database directly** — chat history, memory, rate-limit usage, the user profile and workout data are all read and written through the backend REST API (`/assistant/*`, `/auth/me`, `/workouts`), authenticated with the end user's JWT. It validates the same JWT tokens as the backend (shared `SECRET_KEY`).
+Standalone FastAPI service on port 8000. **Never touches the database directly** — chat history, memory, rate-limit usage, the user profile and workout data are all read and written through the backend REST API (`/assistant/*`, `/auth/me`, `/users/me/consents`, `/workouts`), authenticated with the end user's JWT. It validates the same JWT tokens as the backend (shared `SECRET_KEY`).
 
 - **`main.py`** — Bootstrap: loads `.env`, configures CORS for the frontend origin, exposes `/health`. No database engine or table creation.
 - **`backend_client.py`** — Thin `httpx` wrapper (`get`/`post`/`delete`) that calls the backend with a per-request user token. Follows only same-origin GET redirects so the token is never forwarded off-host.
@@ -21,11 +21,12 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
 - **`chat_context.py`** — what a chat turn reads from the backend (history, memories, usage, profile locale, recent workouts) behind one `_read` helper that logs and falls back; `get_usage` returns `None` so the rate limit fails closed.
 - **`mcp_bridge.py`** — MCP tool schemas to Gemini declarations (`mcp_to_genai_tools`) and the minimal subprocess environment (`build_mcp_env`).
 - **`tool_logging.py`** — what the log says about a tool call: INFO has the tool name, duration and outcome; the arguments (masked) and the error text are only at DEBUG.
+- **`health_consent.py`** — what may reach Gemini without the `ai_health_data` consent: an allow-list of training and catalog tools (a new tool stays hidden until added), the health fields removed from their results, and a history reduced to the user's own messages.
 - **`cards.py`** — the card schemas (`chart`, `weekly_plan`, `pr`, `workout_summary`, `quick_replies`): strict, plain text only, size-capped; `validate(card)` raises `CardError`.
 - **`card_texts.py`** — texts the server puts on a card in es, en and tr: default chart title and alt, and the short line stored as the message text when the model writes none. The language is the profile's, else `Accept-Language`, else Spanish.
 - **`card_events.py`** — `CardCollector` turns a tool result `{summary, card}` into a `card` SSE event (the model only gets `{summary, card_shown, card_kind}`), drops invalid or surplus cards (max 4 per turn) and gives each tool a `status` code. The cards are saved with the assistant message. Everything is off unless `CHAT_CARDS_ENABLED` is true: no card tool is listed to the model and no `card`/`status` event is sent.
 - **`chat.py`** — routes, the streaming generator and the rate-limit lock; it imports the three modules above (under their old private names, which the tests use). Endpoints (all persistence delegated to the backend):
-  - `POST /chat` — under a per-user lock, checks the rate limit via `GET /assistant/usage` and counts the message with `POST /assistant/history` (503 if it cannot be counted, 429 if the backend refuses it), then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `error`, `done`.
+  - `POST /chat` — first reads `GET /users/me/consents`: without `ai_chat` it answers 403 `{"detail": {"code": "consent_required", "purpose": "ai_chat"}}` before anything is counted or sent. Without `ai_health_data` the chat works with no health tool listed or executable, no memories, no health fields in tool results and no earlier assistant answers. Consents that cannot be read count as not granted. Then, under a per-user lock, checks the rate limit via `GET /assistant/usage` and counts the message with `POST /assistant/history` (503 if it cannot be counted, 429 if the backend refuses it), then returns a `text/event-stream` SSE response. SSE event types: `thinking`, `text`, `error`, `done`.
   - `GET`/`DELETE /chat/history` — proxy to `/assistant/history`.
   - `GET`/`POST /chat/memory`, `DELETE /chat/memory/{id}` — proxy to `/assistant/memory`.
   - `GET /chat/usage` — proxies `/assistant/usage` (`{used, limit, reset_at, is_root}`).

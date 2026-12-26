@@ -12,7 +12,7 @@ def streamed(monkeypatch):
     """Replace the Gemini/MCP stream with a stub that only records that it ran."""
     runs: list[str] = []
 
-    async def fake_generate(message, user, http_request, history=None):
+    async def fake_generate(message, user, http_request, history=None, **_):
         runs.append(message)
         yield "data: {}\n\n"
 
@@ -36,7 +36,7 @@ async def test_history_sent_to_the_model_does_not_repeat_the_new_message(
     fake_backend.history = [{"role": "user", "content": "antes"}, {"role": "assistant", "content": "ok"}]
     seen = {}
 
-    async def fake_generate(message, user, http_request, history=None):
+    async def fake_generate(message, user, http_request, history=None, **_):
         seen["history"] = history
         yield "data: {}\n\n"
 
