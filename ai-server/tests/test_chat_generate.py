@@ -10,6 +10,8 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from mcp.server.fastmcp import FastMCP
+from mcp.shared.memory import create_connected_server_and_client_session as connected_session
 
 import chat
 from auth import AuthUser
@@ -99,7 +101,9 @@ class FakeSession:
         result = self.results.get(name, '{"ok": true}')
         if isinstance(result, BaseException):
             raise result
-        return SimpleNamespace(content=[SimpleNamespace(text=result)] if result is not None else [])
+        # A list stands for a tool that returns a list: FastMCP sends one content block per item.
+        texts = result if isinstance(result, list) else [] if result is None else [result]
+        return SimpleNamespace(content=[SimpleNamespace(text=t) for t in texts])
 
 
 class FakeRequest:
@@ -287,6 +291,25 @@ async def test_a_function_call_without_args_runs_the_tool_with_empty_args(stack)
     events = await stack.run()
     assert FakeSession.instances[0].calls == [("get_user_profile", {})]
     assert kinds(events) == ["thinking", "thinking", "text", "done"]
+
+
+async def test_every_item_of_a_list_result_reaches_the_model(stack, monkeypatch):
+    server = FastMCP("test")
+
+    @server.tool()
+    def get_workouts() -> list:
+        return [{"title": "Legs"}, {"title": "Back"}]
+
+    async def call_real_server(self, name, args):
+        async with connected_session(server._mcp_server) as session:
+            return await session.call_tool(name, args)
+
+    monkeypatch.setattr(FakeSession, "call_tool", call_real_server)
+    gemini = stack.install(FakeGemini([Turn(chunk(call("get_workouts"))), Turn(chunk(text("ok")))]))
+    await stack.run()
+
+    response = gemini.contents[1][-1].parts[0].function_response.response
+    assert json.loads(response["result"]) == [{"title": "Legs"}, {"title": "Back"}]
 
 
 async def test_an_empty_tool_result_is_sent_as_an_empty_object(stack, monkeypatch):
