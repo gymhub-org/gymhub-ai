@@ -14,6 +14,8 @@ CHART_TITLES = {
     "muscle_balance": {"es": "Equilibrio muscular", "en": "Muscle balance", "tr": "Kas dengesi"},
     "workout_frequency": {"es": "Entrenamientos por semana", "en": "Workouts per week", "tr": "Haftalık antrenman"},
     "session_duration": {"es": "Duración de las sesiones", "en": "Session duration", "tr": "Seans süresi"},
+    "weight_progress": {"es": "Progresión del ejercicio", "en": "Exercise progress", "tr": "Egzersiz gelişimi"},
+    "sleep": {"es": "Sueño", "en": "Sleep", "tr": "Uyku"},
 }
 # "{title}: last {days} days"
 ALT_PERIOD = {

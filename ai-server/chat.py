@@ -263,7 +263,9 @@ async def _generate(
                                 yield f"data: {json.dumps({'type': 'status', 'code': code})}\n\n"
                             started = time.monotonic()
                             try:
-                                if not health_allowed and fn_name not in listed_names:
+                                if not health_allowed and (
+                                    fn_name not in listed_names or health_consent.is_withheld(fn_name, fn_args)
+                                ):
                                     # Not listed is not enough: the model can still name it.
                                     result_text = json.dumps({"error": f"The tool {fn_name} is not available"})
                                 else:

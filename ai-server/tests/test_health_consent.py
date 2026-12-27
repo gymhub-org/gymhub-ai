@@ -10,6 +10,7 @@ import pytest
 
 import chat_context
 import health_consent
+from chat_prompt import system_prompt
 from tests.test_chat_generate import FakeGemini, FakeSession, Turn, call, chunk, stack, text  # noqa: F401
 
 # Values that must not reach Gemini without consent. Each is unique in a request.
@@ -145,3 +146,45 @@ def test_session_notes_are_withheld_without_health_consent_but_not_a_cards_own_n
 
     assert stripped["workouts"] == [{"title": "Push"}]
     assert stripped["card"]["data"]["notes"] == "Deload next week"
+
+
+@pytest.mark.parametrize("granted", [True, False])
+async def test_the_sleep_chart_needs_the_health_consent(stack, monkeypatch, granted):  # noqa: F811
+    monkeypatch.setenv("CHAT_CARDS_ENABLED", "true")
+    card = {"kind": "chart", "version": 1, "data": {
+        "chart_id": "sleep", "period_days": 14, "as_of": "2026-03-10",
+        "points": [{"date": "2026-03-09", "duration_min": 431.7}],
+    }}
+    called = []
+
+    async def list_tools(self):
+        return SimpleNamespace(tools=[SimpleNamespace(name="show_chart", description="d", inputSchema={})])
+
+    async def call_tool(self, name, args):
+        called.append(args)
+        text_ = json.dumps({"summary": "Sleep: 431.7", "card": card})
+        return SimpleNamespace(content=[SimpleNamespace(text=text_)], isError=False)
+
+    monkeypatch.setattr(FakeSession, "list_tools", list_tools)
+    monkeypatch.setattr(FakeSession, "call_tool", call_tool)
+    gemini = stack.install(FakeGemini([
+        Turn(chunk(call("show_chart", {"chart_id": "sleep"}))), Turn(chunk(text("ok"))),
+    ]))
+
+    events = await stack.run(health=granted)
+
+    cards = [e for e in events if e["type"] == "card"]
+    assert ("chart_id sleep" in str(gemini.requests[0][2].system_instruction)) is granted
+    assert bool(called) is granted and bool(cards) is granted
+    assert ("431.7" in _everything_sent(gemini)) is granted
+
+
+async def test_without_health_consent_the_other_charts_still_work():
+    assert not health_consent.is_withheld("show_chart", {"chart_id": "weight_progress"})
+    assert health_consent.is_withheld("show_chart", {"chart_id": "sleep"})
+    assert health_consent.is_withheld("get_sleep_logs", {})
+
+
+def test_the_prompt_offers_weight_progress_with_an_exercise_name():
+    prompt = system_prompt("Ana", cards=True, health=False)
+    assert "weight_progress" in prompt and "exercise_name" in prompt and "chart_id sleep" not in prompt
