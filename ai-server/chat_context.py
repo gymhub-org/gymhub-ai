@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 import backend_client
 from chat_prompt import SUPPORTED_LOCALES
+from workout_state import was_done
 
 logger = logging.getLogger(__name__)
 
@@ -78,13 +79,13 @@ def _set_label(stored: dict) -> str:
 
 
 def load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict]:
-    """The last workouts already done, for the system prompt. Planned sessions are left out."""
+    """The last workouts already done, for the system prompt. Sessions only planned are left out."""
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     params = {"start_date": (now - timedelta(days=days)).isoformat(), "end_date": now.isoformat()}
     workouts = _read(token, "/workouts", "recent workouts", [], params=params)
 
     result = []
-    for w in workouts[:limit]:
+    for w in [w for w in workouts if was_done(w)][:limit]:
         exercises: dict = {}
         for s in w.get("exercise_sets", []):
             ex = s.get("exercise") or {}
