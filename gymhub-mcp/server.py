@@ -68,6 +68,9 @@ def propose_weekly_plan(title: str, start_date: str, days: list[dict], notes: Op
     exercises: [{exercise_name (nombre exacto del catálogo), sets: [{reps, weight_kg, duration_s, distance_m}]}]}.
     Máximo 12 ejercicios por sesión y 10 series por ejercicio; cada serie, los campos de su tipo de ejercicio.
     notes: indicaciones generales, opcional.
+    Salvo que el usuario pida menos, la semana cubre también los grupos finos: pierna por cuádriceps, femoral,
+    glúteos y gemelos, y aductores, abductores y antebrazo cuando encajen. Músculos y ejercicios, solo los del
+    catálogo (list_muscles, list_exercises).
     """
 
 

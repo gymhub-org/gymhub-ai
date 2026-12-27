@@ -7,6 +7,7 @@ from card_schema import validate
 from resolve_fixtures import RESOLVE, ambiguous, matched, unknown
 
 import card_tools
+import server
 
 BENCH_ID = "11111111-1111-4111-8111-111111111111"
 
@@ -82,3 +83,11 @@ def test_an_invalid_plan_is_an_error_and_no_card(fake, over):
     fake.set(RESOLVE, _bench())
     out = _propose(**over)
     assert "error" in out and "card" not in out
+
+
+def test_the_tool_asks_for_the_fine_muscle_groups_from_the_catalog():
+    doc = server.propose_weekly_plan.__doc__
+
+    for group in ("cuádriceps", "femoral", "glúteos", "gemelos", "aductores", "abductores", "antebrazo"):
+        assert group in doc
+    assert "list_exercises" in doc

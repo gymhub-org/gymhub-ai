@@ -194,3 +194,12 @@ def test_the_plan_rules_are_in_the_prompt_only_with_cards_on():
     assert "propose_weekly_plan" not in without
     for tool in ("show_pr", "show_workout_summary", "suggest_replies"):
         assert tool in with_cards and tool not in without
+
+
+def test_the_plan_rules_ask_for_the_fine_muscle_groups_of_the_catalog_only():
+    prompt = system_prompt("Ana", cards=True)
+
+    for group in ("quadriceps", "hamstrings", "glutes", "calves", "adductors", "abductors", "forearms"):
+        assert group in prompt
+    assert "trained least" in prompt and "list_exercises" in prompt
+    assert "upper chest, side delt" in prompt
