@@ -9,11 +9,12 @@ because a card can only *propose*; any write happens later, in the browser, on t
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import NoReturn
+from urllib.parse import quote
 
 import backend_client
-from exercise_resolution import resolve_exercise
-from set_fields import build_set, check_for_type
-from tool_helpers import bounded_days
+from exercise_resolution import label, resolve_exercise
+from set_fields import SET_FIELDS, build_set, check_for_type, describe_set
+from tool_helpers import bounded_days, duration_min_from_workout
 
 MAX_PERIOD_DAYS = 365
 MAX_POINTS = 400
@@ -23,6 +24,9 @@ MAX_PLAN_DAYS = 7
 MAX_DAY_EXERCISES = 12
 MAX_EXERCISE_SETS = 10
 MAX_DAY_MINUTES = 1440
+MAX_SUMMARY_EXERCISES = 30
+MAX_REPLIES = 4
+REPLY_LIMITS = {"label": 40, "message": 200}
 _MARKUP = re.compile(r"<[^>]*>|https?://\S+|www\.\S+", re.IGNORECASE)
 
 
@@ -246,4 +250,113 @@ def propose_weekly_plan(args: dict) -> dict:
     return {
         "summary": f"Plan '{title}', {len(days)} sessions, not added yet: {listing}.",
         "card": {"kind": "weekly_plan", "version": 1, "data": data},
+    }
+
+
+def show_pr(args: dict) -> dict:
+    """Card with the user's record in one exercise (read-only)."""
+    found = resolve_exercise(args.get("exercise_name"))
+    if "error" in found:
+        return found
+    exercise = found["exercise"]
+    lifts = backend_client.get("/analytics/max-lifts")
+    if backend_client.is_error(lifts):
+        return lifts
+    record = next((p for p in lifts if p.get("exercise_id") == exercise["id"]), None)
+    if record is None:
+        return {"error": f"There is no record of {exercise['name']} yet."}
+
+    data = {
+        "exercise_id": exercise["id"],
+        "name": exercise["name"],
+        "metric": record.get("metric", "weight_kg"),
+        "value": record["max_value"],
+        "unit": record.get("measurement", "kg"),
+        "achieved_at": str(record.get("date", ""))[:10],
+    }
+    return {
+        "summary": f"Record in {data['name']}: {_num(data['value'])} {data['unit']} on {data['achieved_at']}.",
+        "card": {"kind": "pr", "version": 1, "data": data},
+    }
+
+
+def _last_done_workout() -> dict:
+    """The newest workout with a completed set; a planned session that was missed is not one."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+    workouts = backend_client.get("/workouts", {"end_date": now})
+    if backend_client.is_error(workouts):
+        return workouts
+    if not workouts:
+        return {"error": "There are no workouts yet."}
+    done = (w for w in workouts if any(s.get("is_completed") for s in w.get("exercise_sets", [])))
+    return next(done, workouts[0])
+
+
+def _set_text(stored: dict) -> str:
+    typed = {k: stored[k] for k in SET_FIELDS if stored.get(k) is not None}
+    return describe_set(typed or {"value": stored.get("value", ""), "measurement": stored.get("measurement", "")})
+
+
+def show_workout_summary(args: dict) -> dict:
+    """Card with what was done in one workout, or in the last one (read-only, no health data)."""
+    workout_id = str(args.get("workout_id") or "").strip()
+    if workout_id:
+        workout = backend_client.get(f"/workouts/{quote(workout_id, safe='')}")
+    elif args.get("last"):
+        workout = _last_done_workout()
+    else:
+        return {"error": "Give a workout_id, or last: true for the last workout."}
+    if backend_client.is_error(workout):
+        return workout
+    lifts = backend_client.get("/analytics/max-lifts")
+    if backend_client.is_error(lifts):
+        return lifts
+
+    day = str(workout.get("start_time", ""))[:10]
+    records = {p.get("exercise_id") for p in lifts if str(p.get("date", ""))[:10] == day}
+    grouped: dict = {}
+    volume = 0.0
+    for stored in workout.get("exercise_sets", []):
+        exercise = grouped.setdefault(stored.get("exercise_id"), {"name": "", "sets": []})
+        exercise["name"] = exercise["name"] or _plain(label(stored.get("exercise") or {}))
+        exercise["sets"].append(_set_text(stored))
+        volume += (stored.get("reps") or 0) * (stored.get("weight_kg") or 0)
+    exercises = [
+        {"name": e["name"], "sets_text": _plain("; ".join(e["sets"])), "is_pr": exercise_id in records}
+        for exercise_id, e in list(grouped.items())[:MAX_SUMMARY_EXERCISES]
+    ]
+
+    title = _plain(workout.get("title"))
+    data = {"workout_id": workout.get("id"), "title": title, "date": day, "exercises": exercises}
+    # From the clock of the workout only: the provider's duration is health data.
+    duration = duration_min_from_workout({**workout, "health_data": None})
+    if duration is not None:
+        data["duration_min"] = round(duration)
+    if volume:
+        data["volume_kg"] = volume
+    marked = sum(e["is_pr"] for e in exercises)
+    return {
+        "summary": f"Workout '{title}' of {day}: {len(exercises)} exercises, {_num(volume)} kg, {marked} records.",
+        "card": {"kind": "workout_summary", "version": 1, "data": data},
+    }
+
+
+def suggest_replies(args: dict) -> dict:
+    """Card with chips the user can tap to send that message."""
+    items = args.get("items")
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_REPLIES:
+        return {"error": f"items: between 1 and {MAX_REPLIES} are needed."}
+    replies = []
+    for item in items:
+        reply = {}
+        for field, limit in REPLY_LIMITS.items():
+            text = str((item.get(field) if isinstance(item, dict) else None) or "").strip()
+            # Not cleaned up: a chip sends its message as the user's, so it is all or nothing.
+            if not text or len(text) > limit or _MARKUP.search(text):
+                return {"error": f"Each item needs a plain {field} of 1 to {limit} characters."}
+            reply[field] = text
+        replies.append(reply)
+    return {
+        "summary": f"Quick replies offered: {', '.join(r['label'] for r in replies)}.",
+        "card": {"kind": "quick_replies", "version": 1, "data": {"items": replies}},
     }

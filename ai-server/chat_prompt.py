@@ -71,6 +71,10 @@ def system_prompt(
             "adds the plan.\n"
             "- A proposed plan is not added: never say it is. To change it, call propose_weekly_plan again.\n"
             "- Use create_workout only to log a workout the user has already done."
+            "\n\nOther cards:\n"
+            "- Call show_pr to show a record and show_workout_summary to show what was done in a session, "
+            "instead of listing them in text.\n"
+            "- Offer suggest_replies only when a next step is natural."
         )
 
     if health:

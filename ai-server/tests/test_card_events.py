@@ -192,3 +192,5 @@ def test_the_plan_rules_are_in_the_prompt_only_with_cards_on():
     with_cards, without = system_prompt("Ana", cards=True), system_prompt("Ana")
     assert "propose_weekly_plan" in with_cards and "Do not ask for a textual confirmation" in with_cards
     assert "propose_weekly_plan" not in without
+    for tool in ("show_pr", "show_workout_summary", "suggest_replies"):
+        assert tool in with_cards and tool not in without

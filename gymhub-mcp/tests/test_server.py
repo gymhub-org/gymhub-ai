@@ -76,12 +76,12 @@ TARGETS = _wrapper_targets()
 DEAD_PARAMS: dict[str, set] = {}
 
 
-def test_there_are_40_tools_32_read_and_8_write():
+def test_there_are_43_tools_35_read_and_8_write():
     tools = _tools()
-    assert len(tools) == 40
+    assert len(tools) == 43
     assert set(tools) == set(TARGETS)
     assert WRITE_TOOLS <= set(tools)
-    assert len(set(tools) - WRITE_TOOLS) == 32
+    assert len(set(tools) - WRITE_TOOLS) == 35
 
 
 def test_every_wrapper_forwards_to_the_function_of_the_same_name():
@@ -168,6 +168,9 @@ SMOKE_ARGS = {
     "get_weight_progress": {"exercise_name": "Press Banca"},
     "show_chart": {"chart_id": "workout_frequency"},
     "propose_weekly_plan": {"title": "Week", "start_date": "2030-01-07", "days": [{"weekday": 0}]},
+    "show_pr": {"exercise_name": "Press Banca"},
+    "show_workout_summary": {"workout_id": "w-1"},
+    "suggest_replies": {"items": [{"label": "Yes", "message": "Yes"}]},
     "get_workout_count_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workouts_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workout_detail": {"workout_id": "w-1"},

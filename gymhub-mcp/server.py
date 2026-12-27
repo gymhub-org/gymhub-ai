@@ -1,4 +1,4 @@
-"""GymHub MCP Server — exposes 40 tools (32 read + 8 write) over stdio."""
+"""GymHub MCP Server — exposes 43 tools (35 read + 8 write) over stdio."""
 
 from typing import Optional
 
@@ -50,6 +50,34 @@ def propose_weekly_plan(title: str, start_date: str, days: list[dict], notes: Op
     return card_tools.propose_weekly_plan(
         {"title": title, "start_date": start_date, "days": days, "notes": notes}
     )
+
+
+@mcp.tool()
+def show_pr(exercise_name: str) -> dict:
+    """Muestra al usuario su récord en un ejercicio como tarjeta (ya queda en pantalla).
+
+    exercise_name: nombre exacto del ejercicio, en español o inglés.
+    """
+    return card_tools.show_pr({"exercise_name": exercise_name})
+
+
+@mcp.tool()
+def show_workout_summary(workout_id: Optional[str] = None, last: bool = False) -> dict:
+    """Muestra al usuario el resumen de un entrenamiento como tarjeta (ya queda en pantalla).
+
+    workout_id: el id (sale de get_workouts); o last: true para el último entrenamiento hecho.
+    """
+    return card_tools.show_workout_summary({"workout_id": workout_id, "last": last})
+
+
+@mcp.tool()
+def suggest_replies(items: list[dict]) -> dict:
+    """Ofrece respuestas rápidas que el usuario puede tocar. Solo cuando haya un siguiente paso natural.
+
+    items: de 1 a 4 {label (máx. 40 caracteres), message (máx. 200)}, en el idioma del usuario.
+    Al tocar una, message se envía como mensaje suyo.
+    """
+    return card_tools.suggest_replies({"items": items})
 
 
 # ---------------------------------------------------------------------------

@@ -19,7 +19,7 @@ NON_HEALTH_TOOLS = frozenset({
     "get_workout_detail", "get_workout_frequency", "get_workouts", "get_workouts_in_period",
     "list_exercises", "list_muscles", "predict_performance_trend", "propose_weekly_plan", "request_exercise",
     "search_exercises",
-    "show_chart", "sync_pending_cardio",
+    "show_chart", "show_pr", "show_workout_summary", "suggest_replies", "sync_pending_cardio",
 })
 
 # Health fields that the training tools above return next to the training data.
