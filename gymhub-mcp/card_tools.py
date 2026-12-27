@@ -8,7 +8,7 @@ because a card can only *propose*; any write happens later, in the browser, on t
 
 import re
 from datetime import date, datetime, timedelta, timezone
-from typing import NoReturn
+from typing import Callable, NoReturn
 from urllib.parse import quote
 
 import backend_client
@@ -110,13 +110,57 @@ def _session_duration(rows: list[dict], days: int) -> tuple[list[dict], str]:
     )
 
 
+def _span(values: list[float], unit: str) -> str:
+    """The facts of a series the model comments: first, last, extremes and trend."""
+    return (
+        f"from {_num(values[0])} {unit} to {_num(values[-1])} {unit}, min {_num(min(values))} {unit}, "
+        f"max {_num(max(values))} {unit}, trend {_trend(values)}"
+    )
+
+
+def _by_date(rows: list[dict]) -> list[dict]:
+    """Oldest first, so that first, last and trend mean what they say."""
+    return sorted(rows, key=lambda row: str(row.get("date", "")))
+
+
+def _weight_progress(rows: list[dict], days: int, name: str) -> tuple[list[dict], str]:
+    points = [{"date": str(p.get("date", ""))[:10], "value": p.get("value"), "metric": p.get("metric"),
+               "unit": p.get("unit")} for p in _by_date(rows) if p.get("value") is not None]
+    if not points:
+        return points, f"Progress of {name}, last {days} days: no data."
+    values = [float(str(p["value"])) for p in points]
+    return points, (
+        f"Progress of {name} ({points[-1]['metric']}), last {days} days: {len(points)} sessions, "
+        f"{_span(values, str(points[-1]['unit']))}."
+    )
+
+
+def _sleep(rows: list[dict], days: int) -> tuple[list[dict], str]:
+    points = []
+    for row in _by_date(rows):
+        # The time asleep, as the app charts it; the time in bed when the provider gives no stages.
+        minutes: float = row.get("minutes_asleep") or round((row.get("duration_ms") or 0) / 60_000)
+        if minutes <= 0:
+            continue
+        point: dict = {"date": str(row.get("date", ""))[:10], "duration_min": minutes}
+        if row.get("efficiency") is not None:
+            point["efficiency"] = row["efficiency"]
+        points.append(point)
+    if not points:
+        return points, f"Sleep, last {days} days: no data."
+    hours = [p["duration_min"] / 60 for p in points]
+    return points, f"Sleep, last {days} days: {len(points)} nights, {_span(hours, 'h')}."
+
+
 # chart_id -> (backend route, builder of (points, summary)). Titles and alts are the model's (in the user's
 # language); when it gives none the ai-server fills them, because only it knows the locale.
-CHARTS = {
+CHARTS: dict[str, tuple[str, Callable[..., tuple[list[dict], str]]]] = {
     "volume_trend": ("/analytics/volume-trend", _volume_trend),
     "muscle_balance": ("/analytics/muscle-balance", _muscle_balance),
     "workout_frequency": ("/analytics/workout-frequency", _workout_frequency),
     "session_duration": ("/analytics/session-durations", _session_duration),
+    "weight_progress": ("/analytics/weight-progress", _weight_progress),
+    "sleep": ("/health/sleep", _sleep),
 }
 
 
@@ -124,14 +168,27 @@ def show_chart(args: dict) -> dict:
     """Card with one of the user's analytics charts (read-only)."""
     chart_id = args.get("chart_id")
     if not isinstance(chart_id, str) or chart_id not in CHARTS:
-        return {"error": f"chart_id must be one of: {', '.join(CHARTS)}"}
+        # "sleep" is not listed: it is only offered to users who consented to health data (ai-server).
+        return {"error": f"chart_id must be one of: {', '.join(name for name in CHARTS if name != 'sleep')}"}
     route, build = CHARTS[chart_id]
     days = min(bounded_days(args, 90), MAX_PERIOD_DAYS)
 
-    data = backend_client.get(route, {"days": days})
+    params: dict = {"days": days}
+    extra: tuple = ()
+    if chart_id == "weight_progress":
+        name = str(args.get("exercise_name") or "").strip()
+        if not name:
+            return {"error": "exercise_name is required for weight_progress"}
+        found = resolve_exercise(name)
+        if "error" in found:
+            return found
+        params["exercise_id"] = found["exercise"]["id"]
+        extra = (found["exercise"]["name"],)
+
+    data = backend_client.get(route, params)
     if backend_client.is_error(data):
         return data
-    points, summary = build(data if isinstance(data, list) else [], days)
+    points, summary = build(data if isinstance(data, list) else [], days, *extra)
     points = points[-MAX_POINTS:]
 
     data = {
@@ -140,6 +197,8 @@ def show_chart(args: dict) -> dict:
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "points": points,
     }
+    if chart_id == "weight_progress" and points:
+        data.update(metric=points[-1]["metric"], unit=points[-1]["unit"])
     title, alt = _plain(args.get("title")), _plain(args.get("alt"))
     if title:
         data["title"] = title

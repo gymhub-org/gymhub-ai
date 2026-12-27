@@ -46,11 +46,16 @@ def _tool(module):
 
 
 @_tool(card_tools)
-def show_chart(chart_id: str, days: int = 90, title: Optional[str] = None, alt: Optional[str] = None) -> dict:
+def show_chart(
+    chart_id: str, days: int = 90, title: Optional[str] = None, alt: Optional[str] = None,
+    exercise_name: Optional[str] = None,
+) -> dict:
     """Muestra al usuario un gráfico de sus datos en el chat (ya queda en pantalla: coméntalo en una o dos frases).
 
     chart_id: volume_trend (volumen por sesión), muscle_balance (volumen por músculo y semana),
-    workout_frequency (entrenamientos por semana) o session_duration (duración de las sesiones).
+    workout_frequency (entrenamientos por semana), session_duration (duración de las sesiones) o
+    weight_progress (progresión en un ejercicio).
+    exercise_name: solo para weight_progress; nombre exacto del ejercicio, en español o inglés.
     days: ventana hacia atrás (1–365).
     title: título corto del gráfico, en el idioma del usuario.
     alt: una frase en el idioma del usuario que diga qué muestra el gráfico (tipo y periodo), sin cifras que no hayas visto.

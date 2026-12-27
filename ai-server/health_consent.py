@@ -29,6 +29,17 @@ _HEALTH_FIELDS = frozenset({
 })
 
 
+# Charts of a tool that is otherwise free of health data.
+_HEALTH_CHARTS = frozenset({"sleep"})
+
+
+def is_withheld(tool: str, args: dict) -> bool:
+    """Whether this call needs ``ai_health_data``: the model can name a tool or chart it was not offered."""
+    if tool not in NON_HEALTH_TOOLS:
+        return True
+    return tool == "show_chart" and str(args.get("chart_id")) in _HEALTH_CHARTS
+
+
 # Free text of a workout: it may say anything about the user's health.
 _SESSION_NOTES = "notes"
 

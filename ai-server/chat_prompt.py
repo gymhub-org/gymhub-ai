@@ -64,7 +64,8 @@ def system_prompt(
             "sentences and do not repeat its numbers. Use the summary the function gives you.\n"
             "- Pass title (short) and alt (one sentence saying what the chart shows: type and period) in "
             "the user's language. Never put figures you have not seen in them.\n"
-            "- If the function returns card_shown false, answer in text with the data you have."
+            "- If the function returns card_shown false, answer in text with the data you have.\n"
+            "- For progress on one exercise use chart_id weight_progress with exercise_name."
             "\n\nWeekly plans:\n"
             "- To plan sessions the user has not done yet, call propose_weekly_plan with concrete exercises "
             "based on their history. Do not ask for a textual confirmation first: the card has the button that "
@@ -82,6 +83,8 @@ def system_prompt(
             "instead of listing them in text.\n"
             "- Offer suggest_replies only when a next step is natural."
         )
+        if health:
+            cards_text += "\n- show_chart also takes chart_id sleep, for how long and how well they slept."
 
     if health:
         access_text = (
