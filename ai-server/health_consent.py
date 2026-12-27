@@ -29,21 +29,29 @@ _HEALTH_FIELDS = frozenset({
 })
 
 
-def _strip(value):
+# Free text of a workout: it may say anything about the user's health.
+_SESSION_NOTES = "notes"
+
+
+def _strip(value, withheld: frozenset):
     if isinstance(value, dict):
-        return {k: _strip(v) for k, v in value.items() if k not in _HEALTH_FIELDS}
+        # The ``notes`` of a card are written by the model for that card, not by the user about a session.
+        return {
+            k: _strip(v, withheld - {_SESSION_NOTES} if k == "card" else withheld)
+            for k, v in value.items() if k not in withheld
+        }
     if isinstance(value, list):
-        return [_strip(v) for v in value]
+        return [_strip(v, withheld) for v in value]
     return value
 
 
 def strip_health(result_text: str) -> str:
-    """A tool result without its health fields. Text that is not JSON carries no fields and is kept."""
+    """A tool result without its health fields and session notes. Text that is not JSON carries no fields and is kept."""
     try:
         result = json.loads(result_text)
     except ValueError:
         return result_text
-    return json.dumps(_strip(result), ensure_ascii=False)
+    return json.dumps(_strip(result, _HEALTH_FIELDS | {_SESSION_NOTES}), ensure_ascii=False)
 
 
 def history_without_health(history: list[dict]) -> list[dict]:

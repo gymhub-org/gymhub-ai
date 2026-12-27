@@ -133,3 +133,15 @@ def test_every_allow_listed_tool_exists_in_the_mcp_server():
     source = (Path(__file__).parents[2] / "gymhub-mcp" / "server.py").read_text()
     registered = set(re.findall(r"@_tool\(\w+\)\ndef (\w+)", source))
     assert health_consent.NON_HEALTH_TOOLS <= registered
+
+
+def test_session_notes_are_withheld_without_health_consent_but_not_a_cards_own_notes():
+    result = json.dumps({
+        "workouts": [{"title": "Push", "notes": "knee pain"}],
+        "card": {"kind": "weekly_plan", "data": {"notes": "Deload next week"}},
+    })
+
+    stripped = json.loads(health_consent.strip_health(result))
+
+    assert stripped["workouts"] == [{"title": "Push"}]
+    assert stripped["card"]["data"]["notes"] == "Deload next week"
