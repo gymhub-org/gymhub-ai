@@ -74,6 +74,10 @@ def propose_weekly_plan(
 ) -> dict:
     """Propone al usuario un plan semanal como tarjeta en el chat. No escribe nada: lo añade él con el botón.
 
+    Llámala en el mismo turno en que te piden el plan, sin escribirlo antes en texto ni pedir confirmación: la
+    tarjeta es la propuesta. Pregunta antes solo si falta algo imprescindible que no dan la petición ni su
+    historial. Al hablar del botón de la tarjeta, no cites su texto.
+
     title: nombre del plan, en el idioma del usuario.
     start_date: el lunes de la semana, YYYY-MM-DD.
     days: de 1 a 7 sesiones {weekday (0 = lunes … 6 = domingo), start_time "HH:MM", duration_min, title,

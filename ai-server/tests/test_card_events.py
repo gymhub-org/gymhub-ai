@@ -190,7 +190,7 @@ async def test_the_title_and_alt_the_model_wrote_are_kept(stack, prime, cards_on
 
 def test_the_plan_rules_are_in_the_prompt_only_with_cards_on():
     with_cards, without = system_prompt("Ana", cards=True), system_prompt("Ana")
-    assert "propose_weekly_plan" in with_cards and "Do not ask for a textual confirmation" in with_cards
+    assert "propose_weekly_plan" in with_cards and "never ask whether it suits them" in with_cards
     assert "propose_weekly_plan" not in without
     for tool in ("show_pr", "show_workout_summary", "suggest_replies"):
         assert tool in with_cards and tool not in without
@@ -203,3 +203,13 @@ def test_the_plan_rules_ask_for_the_fine_muscle_groups_of_the_catalog_only():
         assert group in prompt
     assert "trained least" in prompt and "list_exercises" in prompt
     assert "upper chest, side delt" in prompt
+
+
+def test_the_prompt_shows_the_plan_card_in_the_same_turn_and_never_quotes_its_button():
+    prompt = system_prompt("Ana", cards=True)
+
+    assert "call propose_weekly_plan in this same turn" in prompt
+    assert "never write the plan as text first" in prompt
+    assert "Ask before calling only when something essential is missing" in prompt
+    assert "never quote its label" in prompt
+    assert "Añadir" not in prompt and "Add plan" not in prompt
