@@ -20,6 +20,7 @@ import card_events
 import card_texts
 import health_consent
 import messages
+import plan_guard
 import settings
 from auth import AuthUser, get_current_user
 from chat_context import (
@@ -51,6 +52,8 @@ MODEL = settings.gemini_model()
 # writing its final answer. The no-tools fallback below still guarantees a
 # reply if the cap is ever reached.
 MAX_TOOL_ITERATIONS = 50
+# Rejected plans in one request before the model has to explain the problem instead of retrying.
+MAX_PLAN_REJECTIONS = 3
 MCP_SERVER_PATH = settings.mcp_server_path()
 
 _gemini_client: genai.Client | None = None
@@ -216,6 +219,8 @@ async def _generate(
                 ))
 
                 produced_text = False
+                plan_rejections = 0
+                gave_up = False
                 for _ in range(MAX_TOOL_ITERATIONS):
                     # Stop cleanly if the client closed the SSE connection
                     # (chat panel closed, page reloaded or navigation). This
@@ -263,7 +268,10 @@ async def _generate(
                                 yield f"data: {json.dumps({'type': 'status', 'code': code})}\n\n"
                             started = time.monotonic()
                             try:
-                                if not health_allowed and (
+                                if fn_name == plan_guard.PLAN_TOOL and plan_rejections >= MAX_PLAN_REJECTIONS:
+                                    result_text = plan_guard.REFUSED
+                                    gave_up = True
+                                elif not health_allowed and (
                                     fn_name not in listed_names or health_consent.is_withheld(fn_name, fn_args)
                                 ):
                                     # Not listed is not enough: the model can still name it.
@@ -293,6 +301,14 @@ async def _generate(
                                 "🔧 tool %s %s in %d ms", fn_name, status, (time.monotonic() - started) * 1000
                             )
                             logger.debug("🔧 tool result ← %s: %s", fn_name, result_text)
+                            if fn_name == plan_guard.PLAN_TOOL and status == "error" and not gave_up:
+                                plan_rejections += 1
+                                logger.info("%s rejected: %s", fn_name, plan_guard.reason_codes(result_text))
+                                if plan_rejections == MAX_PLAN_REJECTIONS:
+                                    result_text = plan_guard.with_stop_notice(result_text)
+                                    config.tools = _mcp_to_genai_tools(
+                                        [t for t in listed if t.name != plan_guard.PLAN_TOOL]
+                                    )
                             result_text, card_event = collector.handle(fn_name, result_text)
                             if card_event:
                                 yield f"data: {json.dumps(card_event, ensure_ascii=False)}\n\n"
@@ -308,6 +324,8 @@ async def _generate(
                                 )
                             )
                         contents.append(genai_types.Content(role="user", parts=fn_responses))
+                        if gave_up:
+                            break  # the model insists: the final turn below runs without tools
                     else:
                         # Answer turn: the text was already streamed above. An empty turn
                         # is not an answer: leave ``produced_text`` False so the no-tools

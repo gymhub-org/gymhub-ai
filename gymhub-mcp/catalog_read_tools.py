@@ -31,7 +31,7 @@ def list_muscles(args: dict) -> dict:
 
 
 def list_exercises(args: dict) -> dict:
-    """Exercise catalog grouped by muscle, optionally filtered by muscle name (partial match).
+    """Exercise catalog grouped by muscle and tracking type, optionally filtered by muscle name (partial match).
 
     Names come in the user's language (or ``lang``); the muscle filter matches either language.
     """
@@ -50,7 +50,8 @@ def list_exercises(args: dict) -> dict:
         shown = muscle_names.get(ex.get("muscle_id")) or stored or "sin músculo"
         if muscle_filter and muscle_filter not in f"{shown} {stored}".lower():
             continue
-        by_muscle.setdefault(shown, []).append(label(ex))
+        kinds = by_muscle.setdefault(shown, {})
+        kinds.setdefault(ex.get("tracking_type") or "unknown", []).append(label(ex))
         total += 1
     return {"by_muscle": by_muscle, "total": total}
 

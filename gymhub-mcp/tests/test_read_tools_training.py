@@ -5,8 +5,8 @@ from resolve_fixtures import RESOLVE, matched, unknown
 import read_tools
 
 
-def _exercise(id_="ex-1", name="Press Banca", muscle_id="m1", muscle_name="pecho"):
-    return {"id": id_, "name": name, "muscle_id": muscle_id, "muscle": {"id": muscle_id, "name": muscle_name}}
+def _exercise(id_="ex-1", name="Press Banca", muscle_id="m1", muscle_name="pecho", tracking_type="weight_reps"):
+    return {"id": id_, "name": name, "tracking_type": tracking_type, "muscle_id": muscle_id, "muscle": {"id": muscle_id, "name": muscle_name}}
 
 
 # ---------------------------------------------------------------------------
@@ -163,11 +163,15 @@ def test_list_exercises_all_grouped_by_muscle(fake):
     fake.set("/exercises", [
         _exercise("e1", "Press Banca", "m1", "pecho"),
         _exercise("e2", "Aperturas", "m1", "pecho"),
+        _exercise("e4", "Fondos", "m1", "pecho", tracking_type="reps"),
         _exercise("e3", "Remo", "m2", "espalda"),
     ])
     out = read_tools.list_exercises({})
-    assert out["by_muscle"] == {"pecho": ["Press Banca", "Aperturas"], "espalda": ["Remo"]}
-    assert out["total"] == 3
+    assert out["by_muscle"] == {
+        "pecho": {"weight_reps": ["Press Banca", "Aperturas"], "reps": ["Fondos"]},
+        "espalda": {"weight_reps": ["Remo"]},
+    }
+    assert out["total"] == 4
 
 
 def test_list_exercises_filters_by_muscle_partial_case_insensitive(fake):
@@ -176,14 +180,14 @@ def test_list_exercises_filters_by_muscle_partial_case_insensitive(fake):
         _exercise("e3", "Remo", "m2", "espalda"),
     ])
     out = read_tools.list_exercises({"muscle_name": "ESP"})
-    assert out["by_muscle"] == {"espalda": ["Remo"]}
+    assert out["by_muscle"] == {"espalda": {"weight_reps": ["Remo"]}}
     assert out["total"] == 1
 
 
 def test_list_exercises_handles_missing_muscle(fake):
     fake.set("/exercises", [{"id": "e9", "name": "Raro", "muscle_id": "x", "muscle": None}])
     out = read_tools.list_exercises({})
-    assert out["by_muscle"] == {"sin músculo": ["Raro"]}
+    assert out["by_muscle"] == {"sin músculo": {"unknown": ["Raro"]}}
 
 
 # ---------------------------------------------------------------------------

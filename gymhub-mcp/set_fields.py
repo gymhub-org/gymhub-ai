@@ -62,6 +62,15 @@ _REQUIRED = {
 _OPTIONAL = {"reps": ("weight_kg",), "cardio": ("duration_s", "distance_m")}
 
 
+def fields_taken(tracking_type: str) -> str:
+    """The set fields of a tracking type in words, e.g. ``reps (optional: weight_kg)``."""
+    if tracking_type == "cardio":
+        return "duration_s and/or distance_m"
+    required = " and ".join(_REQUIRED[tracking_type])
+    optional = ", ".join(_OPTIONAL.get(tracking_type, ()))
+    return f"{required} (optional: {optional})" if optional else required
+
+
 def check_for_type(tracking_type, fields: dict) -> str | None:
     """Why set-model ``fields`` do not fit ``tracking_type``, or ``None`` when they do.
 
