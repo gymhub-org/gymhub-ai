@@ -5,6 +5,7 @@ the SSE framing, the persistence through the backend fake and the error handling
 """
 
 import json
+import logging
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -357,6 +358,7 @@ async def test_a_failing_tool_is_logged_and_the_loop_cap_still_applies(stack, mo
 
     monkeypatch.setattr(FakeSession, "call_tool", boom)
     monkeypatch.setattr(chat, "MAX_TOOL_ITERATIONS", 2)
+    caplog.set_level(logging.DEBUG)  # the error text of a tool is only logged at DEBUG
     gemini = stack.install(FakeGemini([Turn(chunk(call("get_workouts")))] * 2, fallback="Resumen"))
     events = await stack.run()
     assert len(gemini.requests) == 2 and gemini.fallback_calls == 1
