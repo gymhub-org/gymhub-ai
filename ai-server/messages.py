@@ -87,7 +87,7 @@ def render(code: str, locale: str, **params) -> str:
 
 def fields(code: str, locale: str, **params) -> dict:
     """``{"message", "code", "params"?}`` for an ``error`` event of the stream."""
-    out = {"message": render(code, locale, **params), "code": code}
+    out: dict[str, object] = {"message": render(code, locale, **params), "code": code}
     if params:
         out["params"] = params
     return out

@@ -23,12 +23,14 @@ cd ai-server
 pip install -r requirements-dev.txt
 uvicorn main:app --reload --port 8001
 ruff check .
+mypy
 python -m pytest -q
 
 # gymhub-mcp
 cd gymhub-mcp
 pip install -r requirements-dev.txt
 ruff check .
+mypy
 python -m pytest -q
 ```
 
@@ -43,6 +45,7 @@ Use **Python 3.11** (the version in `ai-server/Dockerfile`): both folders pin `p
 | File type | Command |
 |---|---|
 | `.py` | `ruff check .` inside the folder you edited — fix all issues before concluding |
+| `.py` types | `mypy` inside the folder you edited |
 | Behavior changes | `python -m pytest -q` inside that folder (`gymhub-mcp` has 7 known failures: tests that still expect old backend endpoints) |
 
 If a check fails, investigate and fix autonomously — do not leave a failing state.

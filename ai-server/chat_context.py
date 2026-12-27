@@ -29,7 +29,7 @@ def load_history(token: str) -> list[dict]:
 
 
 def save_msg(token: str, role: str, content: str, cards: list[dict] | None = None) -> None:
-    body = {"role": role, "content": content}
+    body: dict[str, object] = {"role": role, "content": content}
     if cards:
         body["cards"] = cards
     try:
@@ -87,3 +87,15 @@ def load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict
             "exercises": exercises,
         })
     return result
+
+
+def load_consents(token: str) -> frozenset[str]:
+    """The purposes the user has granted. Anything unreadable counts as not granted."""
+    data = _read(token, "/users/me/consents", "consents", {})
+    rows = data.get("consents") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        return frozenset()
+    return frozenset(
+        row["purpose"] for row in rows
+        if isinstance(row, dict) and row.get("granted") is True and isinstance(row.get("purpose"), str)
+    )

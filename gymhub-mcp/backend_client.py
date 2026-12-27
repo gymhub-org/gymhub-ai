@@ -7,6 +7,7 @@ access here keeps validation and business rules in the backend and makes the
 tools trivial to test (only this module talks to the network).
 """
 
+from typing import Any
 from urllib.parse import urlparse, urljoin
 
 import httpx
@@ -61,7 +62,7 @@ def _headers() -> dict:
 
 
 def _request(method: str, path: str, *, params: dict | None = None, json: dict | None = None,
-             timeout: float = DEFAULT_TIMEOUT):
+             timeout: float = DEFAULT_TIMEOUT) -> Any:
     """Perform an authenticated request and return parsed JSON.
 
     On any HTTP or transport error returns ``{"error": ...}`` so the tools
@@ -98,19 +99,19 @@ def _request(method: str, path: str, *, params: dict | None = None, json: dict |
         return {"error": str(exc)}
 
 
-def get(path: str, params: dict | None = None, timeout: float = DEFAULT_TIMEOUT):
+def get(path: str, params: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return _request("GET", path, params=params, timeout=timeout)
 
 
-def post(path: str, json: dict | None = None, params: dict | None = None, timeout: float = DEFAULT_TIMEOUT):
+def post(path: str, json: dict | None = None, params: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return _request("POST", path, params=params, json=json, timeout=timeout)
 
 
-def put(path: str, json: dict | None = None, timeout: float = DEFAULT_TIMEOUT):
+def put(path: str, json: dict | None = None, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return _request("PUT", path, json=json, timeout=timeout)
 
 
-def delete(path: str, timeout: float = DEFAULT_TIMEOUT):
+def delete(path: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
     return _request("DELETE", path, timeout=timeout)
 
 

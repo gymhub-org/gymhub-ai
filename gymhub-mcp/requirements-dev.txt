@@ -1,5 +1,6 @@
 -r requirements.txt
 ruff==0.3.4
+mypy==2.5.0
 pytest==9.2.0
 pytest-asyncio==1.5.0
 jsonschema==4.26.0

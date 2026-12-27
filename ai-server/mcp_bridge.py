@@ -28,7 +28,7 @@ def json_schema_to_genai(schema: dict) -> genai_types.Schema:
     return genai_types.Schema(**kwargs)
 
 
-def mcp_to_genai_tools(mcp_tools: list) -> list[genai_types.Tool]:
+def mcp_to_genai_tools(mcp_tools: list) -> list[genai_types.ToolUnion]:
     declarations = []
     for t in mcp_tools:
         schema = t.inputSchema or {}

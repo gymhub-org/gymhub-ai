@@ -133,9 +133,11 @@ def stack(monkeypatch, fake_backend):
         ns.gemini = gemini
         return gemini
 
-    async def run(request=None, history=None, message="¿cómo voy?"):
+    async def run(request=None, history=None, message="¿cómo voy?", health=True):
         events = []
-        async for raw in chat._generate(message, USER, request or FakeRequest(), history or []):
+        async for raw in chat._generate(
+            message, USER, request or FakeRequest(), history or [], health_allowed=health
+        ):
             assert raw.startswith("data: ") and raw.endswith("\n\n")
             events.append(json.loads(raw[len("data: "):]))
         return events
@@ -395,3 +397,10 @@ async def test_stream_errors_are_in_the_language_of_the_request(stack):
     stack.install(FakeGemini([Turn(at_start=RuntimeError("503 overloaded"))]))
     events = await stack.run(request=FakeRequest(accept_language="en"))
     assert events[1] == {"type": "error", "message": "The assistant failed. Try again.", "code": "CHAT_FAILED"}
+
+
+async def test_a_candidate_without_content_is_skipped(stack):
+    """Gemini answers so when it blocks a turn or runs out of tokens before writing."""
+    blocked = SimpleNamespace(candidates=[SimpleNamespace(content=None)])
+    stack.install(FakeGemini([Turn(blocked, chunk(text("ok")))]))
+    assert kinds(await stack.run()) == ["thinking", "text", "done"]

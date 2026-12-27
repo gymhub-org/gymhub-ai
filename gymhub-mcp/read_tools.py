@@ -275,7 +275,7 @@ def get_workout_count_in_period(args: dict) -> dict:
     return {"count": count, "start_date": start_date, "end_date": end_date}
 
 
-def get_workouts_in_period(args: dict) -> list:
+def get_workouts_in_period(args: dict) -> list | dict:
     """Return workouts with full exercise detail between two dates (inclusive)."""
     start_date: str = args.get("start_date", "")
     end_date: str = args.get("end_date", "")

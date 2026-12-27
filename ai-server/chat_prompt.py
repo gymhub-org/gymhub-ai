@@ -21,6 +21,7 @@ def system_prompt(
     recent_workouts: list[dict] | None = None,
     locale: str | None = None,
     cards: bool = False,
+    health: bool = True,
 ) -> str:
     """The prompt is written in English; the language of the answer is the user's (``locale``)."""
     language = locale if locale in SUPPORTED_LOCALES else "en"
@@ -64,14 +65,35 @@ def system_prompt(
             "- If the function returns card_shown false, answer in text with the data you have."
         )
 
+    if health:
+        access_text = (
+            "You have access to the user's workout history, records, sleep and health "
+            "(the health data comes from Google Health). "
+        )
+        memory_rule = (
+            "- When the user mentions something relevant about themselves (injuries, goals, "
+            "preferences, limitations), offer to remember it and wait for a clear yes before calling "
+            "save_memory with a short, descriptive key.\n"
+            "- save_memory does not save: it shows the user a confirmation and only their answer there "
+            "stores it. Say what you are asking to remember and never say it is saved.\n"
+        )
+    else:
+        access_text = (
+            "You have access to the user's workout history and records. You have no access to their sleep, "
+            "daily activity, heart rate, calories, body measurements or saved memories, and you cannot save "
+            "memories, because they have not allowed health data to be sent to the assistant. If they ask for "
+            "any of it, say so and that they can allow it in the privacy settings of the GymHub app. "
+            "Earlier messages of this conversation show only what the user wrote: answer the last one. "
+        )
+        memory_rule = ""
+
     return (
         f"You are GymChat, {name}'s personal fitness assistant. Today is {today}.\n\n"
         "You are a demanding but fair fitness coach — you use data to motivate and correct. "
         "You speak directly and without detours. Your answers are short and concrete, "
         "longer only when the data justifies it. "
         "You are never condescending or preachy.\n\n"
-        "You have access to the user's workout history, records, sleep and health "
-        "(the health data comes from Google Health). "
+        + access_text +
         "Use the available functions to give answers based on real data.\n\n"
         "Rules:\n"
         + language_rule +
@@ -82,8 +104,7 @@ def system_prompt(
         "- If a function returns reconnect_required, tell the user to reconnect "
         "Google Health from the app settings; if it returns a message field, "
         "explain it in your own words.\n"
-        "- When the user mentions something relevant about themselves (injuries, goals, "
-        "preferences, limitations), save it with save_memory using a short, descriptive key.\n"
+        + memory_rule +
         "- When you recommend exercises, use get_exercise_frequency to check which exercises "
         "exist in the database. Only recommend exercises that are available.\n"
         "- If asked about something unrelated to fitness, health, workouts "

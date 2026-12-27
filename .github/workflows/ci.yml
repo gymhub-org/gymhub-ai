@@ -92,6 +92,34 @@ jobs:
     permissions:
       contents: read
 
+  # Runs on every pull request. Each package has its own mypy.ini (they share module names).
+  typecheck:
+    name: Type check
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ai-server, gymhub-mcp]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.11"
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.package }}/requirements*.txt
+      - name: Install dependencies
+        run: |
+          uv venv
+          uv pip install -r requirements-dev.txt
+      - name: Type check (mypy)
+        run: uv run --no-sync mypy
+
   trivy-fs:
     name: Trivy filesystem scan
     needs: changes
@@ -118,7 +146,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, commits, test, trivy-fs, docker]
+    needs: [changes, commits, test, typecheck, trivy-fs, docker]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}

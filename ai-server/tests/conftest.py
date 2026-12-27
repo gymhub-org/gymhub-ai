@@ -48,9 +48,18 @@ class FakeBackend:
         self.history_post_status: int | None = None
         self.user = {"id": "user-1", "name": "Test User", "is_root": 0}
         self.workouts: list[dict] = []
+        # Purpose -> granted. ``None`` makes the endpoint answer 404, as a backend without it would.
+        self.consents: dict[str, bool] | None = {"health_sync": True, "ai_chat": True, "ai_health_data": True}
 
     def get(self, path, token, params=None, timeout=30.0):
         time.sleep(self.latency)
+        if path == "/users/me/consents":
+            if self.consents is None:
+                request = httpx.Request("GET", f"http://backend{path}")
+                raise httpx.HTTPStatusError(
+                    "not found", request=request, response=httpx.Response(404, request=request)
+                )
+            return {"consents": [{"purpose": p, "granted": g} for p, g in self.consents.items()]}
         if path == "/auth/me":
             return self.user
         if path == "/assistant/history":

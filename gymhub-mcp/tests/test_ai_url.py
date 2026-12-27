@@ -22,7 +22,7 @@ def test_ai_url_default(monkeypatch):
     assert settings.ai_url() == "http://localhost:8001"
 
 
-def test_save_memory_uses_ai_url(monkeypatch):
+def test_get_memories_uses_ai_url(monkeypatch):
     monkeypatch.setenv("AI_URL", "http://ai-host")
     seen = {}
 
@@ -31,12 +31,12 @@ def test_save_memory_uses_ai_url(monkeypatch):
             pass
 
         def json(self):
-            return {"ok": True}
+            return []
 
-    def fake_post(url, **kwargs):
+    def fake_get(url, **kwargs):
         seen["url"] = url
         return Resp()
 
-    monkeypatch.setattr(write_tools.httpx, "post", fake_post)
-    write_tools.save_memory({"key": "k", "value": "v"}, "tok")
+    monkeypatch.setattr(write_tools.httpx, "get", fake_get)
+    write_tools.get_memories({}, "tok")
     assert seen["url"] == "http://ai-host/chat/memory"
