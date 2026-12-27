@@ -373,6 +373,14 @@
               }
             ],
             "title": "Sync Type"
+          },
+          "unread_lines": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UnreadLine"
+            },
+            "title": "Unread Lines",
+            "type": "array"
           }
         },
         "required": [
@@ -2280,6 +2288,32 @@
         "title": "HealthBulkSyncResponse",
         "type": "object"
       },
+      "HealthCreateMissingRequest": {
+        "additionalProperties": false,
+        "description": "Which pending activities to create: ``log_id`` values of ``GET /workouts/health-pending``.",
+        "properties": {
+          "external_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Omit to create every pending activity; an empty list creates none",
+            "title": "External Ids"
+          }
+        },
+        "title": "HealthCreateMissingRequest",
+        "type": "object"
+      },
       "HealthCreateMissingResponse": {
         "properties": {
           "code": {
@@ -2328,6 +2362,14 @@
           },
           "outcome": {
             "$ref": "#/components/schemas/SyncOutcome"
+          },
+          "skipped_ids": {
+            "description": "Requested ids that are unknown or no longer pending",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skipped Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -3031,6 +3073,84 @@
         "title": "PendingExercise",
         "type": "object"
       },
+      "PlanCalendar": {
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "synced": {
+            "title": "Synced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "synced",
+          "failed",
+          "connected"
+        ],
+        "title": "PlanCalendar",
+        "type": "object"
+      },
+      "PlanCreate": {
+        "description": "A proposed plan to turn into planned workouts; ``card_id`` makes repeating the request safe.",
+        "properties": {
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
+          },
+          "workouts": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutCreate"
+            },
+            "maxItems": 14,
+            "minItems": 1,
+            "title": "Workouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "card_id",
+          "workouts"
+        ],
+        "title": "PlanCreate",
+        "type": "object"
+      },
+      "PlanResult": {
+        "properties": {
+          "calendar": {
+            "$ref": "#/components/schemas/PlanCalendar"
+          },
+          "card_id": {
+            "title": "Card Id",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "workouts": {
+            "items": {
+              "$ref": "#/components/schemas/Workout"
+            },
+            "title": "Workouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "card_id",
+          "replayed",
+          "workouts",
+          "calendar"
+        ],
+        "title": "PlanResult",
+        "type": "object"
+      },
       "ReformatAllResult": {
         "properties": {
           "failed": {
@@ -3378,6 +3498,36 @@
         "title": "Token",
         "type": "object"
       },
+      "UnreadLine": {
+        "description": "A Calendar line that looks like a set and was not imported.",
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "date",
+          "line"
+        ],
+        "title": "UnreadLine",
+        "type": "object"
+      },
       "User": {
         "description": "Schema for returning user details.",
         "properties": {
@@ -3704,6 +3854,23 @@
       "Workout": {
         "description": "Schema for returning workout details.",
         "properties": {
+          "calendar_sync": {
+            "anyOf": [
+              {
+                "enum": [
+                  "written",
+                  "skipped",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set by create, update and reschedule only. 'failed': the workout is saved but its Calendar event was not written; saving it again retries",
+            "title": "Calendar Sync"
+          },
           "end_time": {
             "description": "End time of the workout in ISO 8601 format",
             "format": "date-time",
@@ -3758,6 +3925,19 @@
             "title": "Kind",
             "type": "string"
           },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free notes of the session. An update without this field keeps them; null or blank clears them",
+            "title": "Notes"
+          },
           "start_time": {
             "description": "Start time of the workout in ISO 8601 format",
             "format": "date-time",
@@ -3803,6 +3983,19 @@
             },
             "title": "Exercise Sets",
             "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free notes of the session. An update without this field keeps them; null or blank clears them",
+            "title": "Notes"
           },
           "start_time": {
             "description": "Start time of the workout in ISO 8601 format",
@@ -3884,6 +4077,19 @@
             "title": "Exercise Sets",
             "type": "array"
           },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Free notes of the session. An update without this field keeps them; null or blank clears them",
+            "title": "Notes"
+          },
           "start_time": {
             "description": "Start time of the workout in ISO 8601 format",
             "format": "date-time",
@@ -3915,7 +4121,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "df907bd147aa67244ced4d986373df271f55c686"
+    "x-gymhub-backend-commit": "4828af2fd2d494185180d10935a6b6d6579b9d68"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5752,36 +5958,6 @@
           }
         ],
         "summary": "List Pending Exercises",
-        "tags": [
-          "exercises"
-        ]
-      }
-    },
-    "/exercises/reset-all": {
-      "post": {
-        "deprecated": true,
-        "description": "Root-only: wipes the catalog (and every set that uses it) plus the root user's own\nworkouts; other users keep their workouts but lose their sets. Resets the sync token.",
-        "operationId": "reset_all_data_exercises_reset_all_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Reset All Data Exercises Reset All Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Reset All Data",
         "tags": [
           "exercises"
         ]
@@ -7729,6 +7905,53 @@
         ]
       }
     },
+    "/workouts/plans": {
+      "post": {
+        "description": "Create the planned workouts of a chat plan card: atomic, and once per ``card_id``.\n\nCalendar is not needed. When connected, each new workout is written to it; a failure keeps the\nworkout and is counted in ``calendar.failed``. A repeated card returns the same workouts.",
+        "operationId": "apply_workout_plan_workouts_plans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Workout Plan",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
     "/workouts/reformat-all": {
       "post": {
         "description": "Root-only: run DB muscle migration then reformat every workout event in Google Calendar.",
@@ -8104,7 +8327,7 @@
     },
     "/workouts/sync-health-create-missing": {
       "post": {
-        "description": "Fetch recent health provider activities and create workouts for any without a DB match.",
+        "description": "Fetch recent health provider activities and create workouts for any without a DB match.\n\nWith ``external_ids`` only those are created, looked for in the window ``health-pending`` lists.",
         "operationId": "sync_health_create_missing_workouts_sync_health_create_missing_post",
         "parameters": [
           {
@@ -8140,6 +8363,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/HealthCreateMissingRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Selection"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
