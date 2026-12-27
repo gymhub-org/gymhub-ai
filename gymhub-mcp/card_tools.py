@@ -8,12 +8,12 @@ because a card can only *propose*; any write happens later, in the browser, on t
 
 import re
 from datetime import date, datetime, timedelta, timezone
-from typing import Callable, NoReturn
+from typing import Callable
 from urllib.parse import quote
 
 import backend_client
-from exercise_resolution import label, resolve_exercise
-from set_fields import SET_FIELDS, build_set, check_for_type, describe_set
+from exercise_resolution import MAX_NAME_LEN, label, resolve_exercise
+from set_fields import SET_FIELDS, build_set, check_for_type, describe_set, fields_taken
 from tool_helpers import bounded_days, duration_min_from_workout
 from workout_state import was_done
 
@@ -25,10 +25,45 @@ MAX_PLAN_DAYS = 7
 MAX_DAY_EXERCISES = 12
 MAX_EXERCISE_SETS = 10
 MAX_DAY_MINUTES = 1440
+MAX_PROBLEMS = 15
+MAX_PROBLEM_TEXT = 220
 MAX_SUMMARY_EXERCISES = 30
 MAX_REPLIES = 4
 REPLY_LIMITS = {"label": 40, "message": 200}
 _MARKUP = re.compile(r"<[^>]*>|https?://\S+|www\.\S+", re.IGNORECASE)
+
+# What the model is told ``days`` is made of. Only the declaration: the values are checked by the tool.
+_SET_SCHEMA = {
+    "type": "object",
+    "description": "One set. Only the fields of the exercise's tracking type.",
+    "properties": {
+        "reps": {"type": "integer", "description": "One whole number, never a range."},
+        "weight_kg": {"type": "number", "description": "Kilograms, without the unit."},
+        "duration_s": {"type": "number", "description": "Seconds."},
+        "distance_m": {"type": "number", "description": "Metres."},
+    },
+}
+_EXERCISE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "exercise_name": {"type": "string", "description": "Exact name from the catalog."},
+        "sets": {"type": "array", "items": _SET_SCHEMA,
+                 "description": f"One object per set (1 to {MAX_EXERCISE_SETS}), not a count."},
+    },
+    "required": ["exercise_name", "sets"],
+}
+PLAN_DAY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "weekday": {"type": "integer", "description": "0 (Monday) to 6 (Sunday)."},
+        "start_time": {"type": "string", "description": "HH:MM, 24 hours."},
+        "duration_min": {"type": "integer", "description": "Minutes the session lasts."},
+        "title": {"type": "string", "description": "Short name of the session."},
+        "exercises": {"type": "array", "items": _EXERCISE_SCHEMA,
+                      "description": f"1 to {MAX_DAY_EXERCISES} exercises."},
+    },
+    "required": ["weekday", "start_time", "duration_min", "title", "exercises"],
+}
 
 
 def _num(value: float) -> str:
@@ -207,103 +242,191 @@ def show_chart(args: dict) -> dict:
     return {"summary": summary, "card": {"kind": "chart", "version": 1, "data": data}}
 
 
-class _PlanError(Exception):
-    """Why a proposed plan cannot become a card; ``answer`` is what the tool returns to the model."""
+class _Problems:
+    """Everything wrong with a proposed plan, so that the model can put it all right in one retry.
+
+    ``reasons`` are fixed codes (they are logged); the lines quote the plan and go only to the model.
+    """
+
+    def __init__(self):
+        self.lines: list[str] = []
+        self.reasons: list[str] = []
+
+    def add(self, reason: str, where: str, message: str) -> None:
+        if reason not in self.reasons:
+            self.reasons.append(reason)
+        self.lines.append(f"{where}: {message}"[:MAX_PROBLEM_TEXT] if where else message[:MAX_PROBLEM_TEXT])
+
+    def answer(self) -> dict:
+        shown = [f"- {line}" for line in self.lines[:MAX_PROBLEMS]]
+        if len(self.lines) > MAX_PROBLEMS:
+            shown.append(f"- and {len(self.lines) - MAX_PROBLEMS} more problems of the same kinds.")
+        head = "The plan was not accepted. Fix every problem below and send the whole plan once more:"
+        return {"error": "\n".join([head, *shown]), "reasons": self.reasons}
+
+
+def _objects(value, limit: int, what: str, where: str, problems: _Problems) -> list:
+    if not isinstance(value, list) or not 1 <= len(value) <= limit or not all(isinstance(v, dict) for v in value):
+        problems.add("bad_list", where, f"{what}: a list of 1 to {limit} objects is needed, not a count.")
+        return []
+    return value
+
+
+def _set_problems(proposed: dict, tracking_type: str | None) -> tuple[dict, list[tuple[str, str]]]:
+    """The fields of one proposed set and what is wrong with it, as ``(reason, message)``."""
+    given = {k: v for k, v in proposed.items() if v not in (None, "")}
+    found = []
+    unknown = sorted(k for k in given if k not in SET_FIELDS)
+    if unknown:
+        found.append(("extra_field", f"unknown field {', '.join(unknown)[:60]}."))
+    fields: dict = {}
+    for name in SET_FIELDS:
+        if name in given:
+            built = build_set({name: given[name]})
+            if "error" in built:
+                found.append(("bad_value", built["error"][:80] + "."))
+            else:
+                fields.update(built)
+    if tracking_type is None:
+        return fields, found
+    # Checked on the names sent, so that a value that is not a number is not also called missing.
+    sent = {k: 0 for k in given if k in SET_FIELDS}
+    misfit = check_for_type(tracking_type, sent)
+    if misfit and "do not take" in misfit:
+        found.append(("extra_field", misfit))
+    elif misfit:
+        found.append(("missing_field", misfit.replace(f"{tracking_type} sets need", "missing")))
+    return fields, found
+
+
+def _plan_sets(entry: dict, tracking_type: str | None, where: str, problems: _Problems) -> list[dict]:
+    sets = []
+    grouped: dict[tuple[str, str], list[int]] = {}
+    proposed = _objects(entry.get("sets"), MAX_EXERCISE_SETS, "sets", where, problems)
+    for number, one_set in enumerate(proposed, 1):
+        fields, found = _set_problems(one_set, tracking_type)
+        for problem in found:
+            grouped.setdefault(problem, []).append(number)
+        sets.append(fields)
+    takes = f" {tracking_type} sets take {fields_taken(tracking_type)}." if tracking_type else ""
+    for (reason, message), numbers in grouped.items():
+        if len(numbers) == 1:
+            label_ = f"set {numbers[0]}"
+        elif numbers == list(range(numbers[0], numbers[-1] + 1)):
+            label_ = f"sets {numbers[0]}-{numbers[-1]}"
+        else:
+            label_ = f"sets {', '.join(map(str, numbers))}"
+        problems.add(reason, f"{where}, {label_}", message + takes)
+    return sets
+
+
+def _resolve_planned(name: str, resolved: dict) -> dict:
+    """The answer of the resolver for ``name``, asked once per plan. A backend failure ends the plan."""
+    if name not in resolved:
+        found = resolve_exercise(name)
+        if "error" in found and found.get("status") not in ("ambiguous", "unknown"):
+            raise _BackendFailed(found)
+        resolved[name] = found
+    return resolved[name]
+
+
+class _BackendFailed(Exception):
+    """The backend did not answer: that is not a problem of the plan."""
 
     def __init__(self, answer: dict):
         super().__init__(answer["error"])
         self.answer = answer
 
 
-def _fail(message: str) -> NoReturn:
-    raise _PlanError({"error": message})
-
-
-def _bounded_list(value, limit: int, what: str) -> list:
-    if not isinstance(value, list) or not 1 <= len(value) <= limit or not all(isinstance(v, dict) for v in value):
-        _fail(f"{what}: between 1 and {limit} are needed.")
-    return value
-
-
-def _plan_sets(entry: dict, tracking_type: str, name: str) -> list[dict]:
-    sets = []
-    for number, proposed in enumerate(_bounded_list(entry.get("sets"), MAX_EXERCISE_SETS, f"sets of {name}"), 1):
-        fields = build_set(proposed)
-        if "error" in fields:
-            _fail(f"{name}, set {number}: {fields['error']}")
-        if "value" in fields:
-            _fail(f"{name}, set {number}: a plan takes reps, weight_kg, duration_s or distance_m, not value.")
-        misfit = check_for_type(tracking_type, fields)
-        if misfit:
-            _fail(f"{name}, set {number}: {misfit}")
-        sets.append(fields)
-    return sets
-
-
-def _plan_exercise(entry: dict, resolved: dict) -> dict:
+def _plan_exercise(entry: dict, where: str, resolved: dict, problems: _Problems) -> dict:
     name = str(entry.get("exercise_name") or "").strip()
-    if name not in resolved:
-        found = resolve_exercise(name)
-        if "error" in found:
-            raise _PlanError(found)
-        resolved[name] = found["exercise"]
-    exercise = resolved[name]
-    if not exercise.get("tracking_type"):
-        _fail(f"{exercise['name']} cannot be planned: it has no tracking type.")
+    exercise: dict = {}
+    if not name:
+        problems.add("missing_field", where, "exercise_name is required.")
+    elif len(name) > MAX_NAME_LEN:
+        problems.add("bad_value", where, f"exercise_name must be at most {MAX_NAME_LEN} characters.")
+    else:
+        found = _resolve_planned(name, resolved)
+        exercise = found.get("exercise") or {}
+        where = f"{where} '{_plain(exercise.get('name') or name, 60)}'"
+        if exercise:
+            if not exercise.get("tracking_type"):
+                problems.add("no_tracking_type", where, "it has no tracking type and cannot be planned: change it.")
+        elif found["status"] == "ambiguous":
+            options = ", ".join(c["name"] for c in found.get("candidates", [])[:6])
+            problems.add("ambiguous", where, f"matches several exercises ({options}): ask the user which one.")
+        else:
+            problems.add("not_found", where, "not in the catalog: take exact names from list_exercises.")
+    tracking_type = exercise.get("tracking_type")
     return {
-        "exercise_id": exercise["id"],
-        "name": exercise["name"],
-        "tracking_type": exercise["tracking_type"],
-        "sets": _plan_sets(entry, exercise["tracking_type"], exercise["name"]),
+        "exercise_id": exercise.get("id"),
+        "name": exercise.get("name"),
+        "tracking_type": tracking_type,
+        "sets": _plan_sets(entry, tracking_type, where, problems),
     }
 
 
-def _plan_day(day: dict, monday: date, resolved: dict) -> dict:
+def _plan_day(day: dict, number: int, monday: date | None, resolved: dict, problems: _Problems) -> dict:
+    where = f"day {number}"
     weekday, minutes = day.get("weekday"), day.get("duration_min")
+    when = start = end = None
     if not isinstance(weekday, (int, float)) or weekday not in range(7):
-        _fail("weekday must be 0 (Monday) to 6 (Sunday).")
-    when = monday + timedelta(days=int(weekday))
-    if when < datetime.now(timezone.utc).date():
-        _fail(f"{when.isoformat()} is in the past: a plan is only for days to come.")
+        problems.add("bad_value", where, "weekday must be 0 (Monday) to 6 (Sunday).")
+    elif monday:
+        when = monday + timedelta(days=int(weekday))
+        if when < datetime.now(timezone.utc).date():
+            problems.add("past_date", where, f"{when.isoformat()} is in the past: a plan is only for days to come.")
     try:
-        start = datetime.combine(when, datetime.strptime(str(day.get("start_time")), "%H:%M").time())
+        start = datetime.combine(when or date.min, datetime.strptime(str(day.get("start_time")), "%H:%M").time())
     except ValueError:
-        _fail("start_time must be HH:MM.")
+        problems.add("bad_value", where, "start_time must be HH:MM.")
     if not isinstance(minutes, (int, float)) or not 0 < minutes <= MAX_DAY_MINUTES:
-        _fail("duration_min must be the minutes the session lasts.")
-    end = start + timedelta(minutes=int(minutes))
-    if end.date() != when:
-        _fail("A session must end the same day it starts.")
+        problems.add("bad_value", where, "duration_min must be the minutes the session lasts.")
+    elif start:
+        end = start + timedelta(minutes=int(minutes))
+        if end.date() != start.date():
+            problems.add("bad_value", where, "a session must end the same day it starts.")
     title = _plain(day.get("title"))
     if not title:
-        _fail("Every day needs a title.")
-    exercises = _bounded_list(day.get("exercises"), MAX_DAY_EXERCISES, f"exercises of {title}")
+        problems.add("missing_field", where, "every day needs a title.")
+    exercises = _objects(day.get("exercises"), MAX_DAY_EXERCISES, "exercises", where, problems)
     return {
-        "date": when.isoformat(),
-        "start_time": start.strftime("%H:%M"),
-        "end_time": end.strftime("%H:%M"),
+        "date": when and when.isoformat(),
+        "start_time": start and start.strftime("%H:%M"),
+        "end_time": end and end.strftime("%H:%M"),
         "title": title,
-        "exercises": [_plan_exercise(e, resolved) for e in exercises],
+        "exercises": [_plan_exercise(e, f"{where}, exercise {n}", resolved, problems)
+                      for n, e in enumerate(exercises, 1)],
     }
+
+
+def _plan_monday(value, problems: _Problems) -> date | None:
+    try:
+        monday = date.fromisoformat(str(value))
+    except ValueError:
+        problems.add("bad_value", "", "start_date must be the Monday of the week, YYYY-MM-DD.")
+        return None
+    if monday.weekday() != 0:
+        problems.add("bad_value", "", f"start_date must be a Monday; {monday.isoformat()} is not.")
+        return None
+    return monday
 
 
 def propose_weekly_plan(args: dict) -> dict:
     """Card with a week of planned sessions. Nothing is written: the user adds it with the card's button."""
     title, notes = _plain(args.get("title")), _plain(args.get("notes"), MAX_NOTES)
+    problems = _Problems()
+    if not title:
+        problems.add("missing_field", "", "title is required.")
+    monday = _plan_monday(args.get("start_date"), problems)
+    resolved: dict = {}
+    proposed = _objects(args.get("days"), MAX_PLAN_DAYS, "days", "", problems)
     try:
-        if not title:
-            _fail("title is required.")
-        try:
-            monday = date.fromisoformat(str(args.get("start_date")))
-        except ValueError:
-            _fail("start_date must be the Monday of the week, YYYY-MM-DD.")
-        if monday.weekday() != 0:
-            _fail(f"start_date must be a Monday; {monday.isoformat()} is not.")
-        resolved: dict = {}
-        proposed = _bounded_list(args.get("days"), MAX_PLAN_DAYS, "days")
-        days = [_plan_day(d, monday, resolved) for d in proposed]
-    except _PlanError as exc:
-        return exc.answer
+        days = [_plan_day(d, n, monday, resolved, problems) for n, d in enumerate(proposed, 1)]
+    except _BackendFailed as exc:
+        return {**exc.answer, "reasons": ["backend_error"]}
+    if problems.lines:
+        return problems.answer()
 
     listing = "; ".join(f"{d['date']} {d['title']} ({len(d['exercises'])} exercises)" for d in days)
     data = {"title": title, **({"notes": notes} if notes else {}), "days": days}

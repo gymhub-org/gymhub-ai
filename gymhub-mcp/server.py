@@ -2,15 +2,17 @@
 
 import functools
 import inspect
-from typing import Optional
+from typing import Annotated, Optional
 
 from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
+from pydantic import Field
 
 import card_tools
 import read_tools
 import settings
 import write_tools
+from card_tools import PLAN_DAY_SCHEMA
 
 load_dotenv()
 
@@ -64,14 +66,23 @@ def show_chart(
 
 
 @_tool(card_tools)
-def propose_weekly_plan(title: str, start_date: str, days: list[dict], notes: Optional[str] = None) -> dict:
+def propose_weekly_plan(
+    title: str,
+    start_date: str,
+    days: Annotated[list[dict], Field(json_schema_extra={"items": PLAN_DAY_SCHEMA})],
+    notes: Optional[str] = None,
+) -> dict:
     """Propone al usuario un plan semanal como tarjeta en el chat. No escribe nada: lo añade él con el botón.
 
     title: nombre del plan, en el idioma del usuario.
     start_date: el lunes de la semana, YYYY-MM-DD.
     days: de 1 a 7 sesiones {weekday (0 = lunes … 6 = domingo), start_time "HH:MM", duration_min, title,
     exercises: [{exercise_name (nombre exacto del catálogo), sets: [{reps, weight_kg, duration_s, distance_m}]}]}.
-    Máximo 12 ejercicios por sesión y 10 series por ejercicio; cada serie, los campos de su tipo de ejercicio.
+    Máximo 12 ejercicios por sesión y 10 series por ejercicio. sets es una lista con un objeto por serie, no un número.
+    Cada serie lleva solo los campos del tipo del ejercicio (lo da list_exercises), como números sin unidad ni rangos:
+    weight_reps: reps y weight_kg; reps: reps (weight_kg opcional); duration: duration_s;
+    weight_duration: weight_kg y duration_s; cardio: duration_s y/o distance_m.
+    Si la rechaza, corrige todos los problemas que liste y envíala una sola vez más.
     notes: indicaciones generales, opcional.
     Salvo que el usuario pida menos, la semana cubre también los grupos finos: pierna por cuádriceps, femoral,
     glúteos y gemelos, y aductores, abductores y antebrazo cuando encajen. Músculos y ejercicios, solo los del
@@ -293,7 +304,8 @@ def list_muscles(lang: Optional[str] = None) -> dict:
 
 @_tool(read_tools)
 def list_exercises(muscle_name: Optional[str] = None, lang: Optional[str] = None) -> dict:
-    """Catálogo de ejercicios de GymHub agrupado por músculo.
+    """Catálogo de ejercicios de GymHub agrupado por músculo y, dentro, por tipo de seguimiento
+    (weight_reps, reps, duration, weight_duration, cardio).
 
     muscle_name: filtro opcional por nombre de músculo (búsqueda parcial, sin distinguir mayúsculas; vale en español o inglés).
     lang: 'es' o 'en' para forzar el idioma de los nombres; sin él se usa el idioma del perfil.

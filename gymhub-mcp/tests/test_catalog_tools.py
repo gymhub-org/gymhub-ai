@@ -164,7 +164,8 @@ def test_list_exercises_shows_the_names_in_the_user_language(fake):
                           {"id": "m-abdomen", "name": "abdomen", "display_name": "Abs", "slug": "abdomen"},
                           {"id": "m-biceps", "name": "biceps", "display_name": None, "slug": "biceps"}])
     out = read_tools.list_exercises({})
-    assert out["by_muscle"] == {"Chest": ["Bench Press"], "Abs": ["Plank"], "biceps": ["Biceps Curl"]}
+    assert out["by_muscle"] == {"Chest": {"weight_reps": ["Bench Press"]}, "Abs": {"duration": ["Plank"]},
+                                "biceps": {"weight_reps": ["Biceps Curl"]}}
     assert out["total"] == 3
 
 
