@@ -74,7 +74,13 @@ class FakeBackend:
                 "is_root": self.is_root,
             }
         if path == "/workouts":
-            return list(self.workouts)
+            # Like the backend: filtered by the date range, newest first.
+            low, high = (params or {}).get("start_date"), (params or {}).get("end_date")
+            found = [
+                w for w in self.workouts
+                if (not low or w.get("start_time", "") >= low) and (not high or w.get("start_time", "") <= high)
+            ]
+            return sorted(found, key=lambda w: w.get("start_time", ""), reverse=True)
         raise AssertionError(f"unexpected GET {path}")
 
     def post(self, path, token, json=None, timeout=30.0):
