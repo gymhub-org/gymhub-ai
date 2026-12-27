@@ -34,14 +34,15 @@ def _tools():
 
 
 def _wrapper_targets() -> dict[str, tuple[str, str]]:
-    """wrapper name -> (module, function) it forwards to, read from server.py."""
+    """tool name -> (module, function) that serves it, read from the ``@_tool(module)`` declarations."""
     targets = {}
     for node in ast.parse((ROOT / "server.py").read_text()).body:
-        if isinstance(node, ast.FunctionDef) and node.decorator_list:
-            calls = [n for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                     and isinstance(n.func.value, ast.Name) and n.func.value.id in MODULES]
-            assert len(calls) == 1, f"{node.name} must forward to exactly one tool function"
-            targets[node.name] = (calls[0].func.value.id, calls[0].func.attr)
+        if not isinstance(node, ast.FunctionDef) or node.name == "_tool":
+            continue
+        (decorator,) = node.decorator_list
+        assert isinstance(decorator, ast.Call) and decorator.func.id == "_tool", f"{node.name} is not a tool declaration"
+        assert len(node.body) == 1 and isinstance(node.body[0], ast.Expr), f"{node.name}: a declaration has no code"
+        targets[node.name] = (decorator.args[0].id, node.name)
     return targets
 
 
@@ -76,12 +77,12 @@ TARGETS = _wrapper_targets()
 DEAD_PARAMS: dict[str, set] = {}
 
 
-def test_there_are_39_tools_31_read_and_8_write():
+def test_there_are_43_tools_35_read_and_8_write():
     tools = _tools()
-    assert len(tools) == 39
+    assert len(tools) == 43
     assert set(tools) == set(TARGETS)
     assert WRITE_TOOLS <= set(tools)
-    assert len(set(tools) - WRITE_TOOLS) == 31
+    assert len(set(tools) - WRITE_TOOLS) == 35
 
 
 def test_every_wrapper_forwards_to_the_function_of_the_same_name():
@@ -167,6 +168,10 @@ SMOKE_ARGS = {
     "search_exercises": {"query": "press"},
     "get_weight_progress": {"exercise_name": "Press Banca"},
     "show_chart": {"chart_id": "workout_frequency"},
+    "propose_weekly_plan": {"title": "Week", "start_date": "2030-01-07", "days": [{"weekday": 0}]},
+    "show_pr": {"exercise_name": "Press Banca"},
+    "show_workout_summary": {"workout_id": "w-1"},
+    "suggest_replies": {"items": [{"label": "Yes", "message": "Yes"}]},
     "get_workout_count_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workouts_in_period": {"start_date": "2026-06-01", "end_date": "2026-06-30"},
     "get_workout_detail": {"workout_id": "w-1"},

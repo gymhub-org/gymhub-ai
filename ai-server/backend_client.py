@@ -7,12 +7,16 @@ since the AI server handles many users). Centralizing access here keeps the
 business rules and validation in the backend.
 """
 
+import sys
+from pathlib import Path
 from typing import Any
-from urllib.parse import urljoin, urlparse
-
-import httpx
 
 import settings
+
+# The transport is shared with the other process; both folders sit next to ``shared/``.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "shared"))
+
+from backend_transport import send  # noqa: E402
 
 DEFAULT_TIMEOUT = 30.0
 
@@ -40,23 +44,7 @@ def request(
     to the right API error. Follows only same-origin GET redirects (FastAPI's
     trailing-slash 307) to avoid forwarding the user's token to another host.
     """
-    url = f"{_base_url()}{path}"
-    resp = httpx.request(
-        method, url, params=params, json=json, headers=_headers(token),
-        timeout=timeout, follow_redirects=False,
-    )
-    if method.upper() == "GET" and resp.status_code in (301, 302, 307, 308):
-        location = resp.headers.get("location", "")
-        base = _base_url()
-        base_p = urlparse(base)
-        abs_url = urljoin(base + "/", location)
-        tgt = urlparse(abs_url)
-        if tgt.scheme in ("http", "https") and (
-            (tgt.scheme, tgt.hostname, tgt.port) == (base_p.scheme, base_p.hostname, base_p.port)
-        ):
-            resp = httpx.request(
-                "GET", abs_url, headers=_headers(token), timeout=timeout, follow_redirects=False
-            )
+    resp = send(method, _base_url(), path, _headers(token), params=params, json=json, timeout=timeout)
     resp.raise_for_status()
     if resp.status_code == 204 or not resp.content:
         return None

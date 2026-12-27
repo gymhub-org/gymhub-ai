@@ -1,6 +1,6 @@
 # GymChat AI server. Build from the repository root so the MCP server is included:
 #   docker build -f ai-server/Dockerfile .
-# chat.py spawns ../gymhub-mcp/server.py, so both folders keep their relative layout.
+# chat.py spawns ../gymhub-mcp/server.py and both import ../shared, so the folders keep their relative layout.
 FROM python:3.11-slim
 
 # Build metadata reported by GET /health (set by release.yml).
@@ -29,6 +29,7 @@ RUN pip install --no-cache-dir -r ai-server/requirements.txt \
 
 COPY ai-server/ ai-server/
 COPY gymhub-mcp/ gymhub-mcp/
+COPY shared/ shared/
 
 # Fixed uid so volume permissions and Kubernetes-style runAsUser policies are predictable.
 RUN useradd --create-home --uid 10001 app

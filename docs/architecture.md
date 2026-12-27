@@ -5,9 +5,13 @@ ai-server/    Standalone FastAPI AI service (Gemini + MCP, port 8000)
 gymhub-mcp/   MCP server — GymHub tools exposed to the AI
 ```
 
-`ai-server/chat.py` spawns `../gymhub-mcp/server.py`, so both folders must keep their relative layout
+`ai-server/chat.py` spawns `../gymhub-mcp/server.py`, and both import `shared/`, so the folders must keep their relative layout
 (`ai-server/Dockerfile` builds from the repo root). Sibling repositories: `gymhub-backend`,
 `gymhub-frontend`. Project-wide docs: <https://github.com/gymhub-org/.github>.
+
+## Shared (`shared/`)
+
+- **`backend_transport.py`** — sends a request to the backend for both processes, following only a same-origin GET redirect so the user's token never leaves the backend's host. Authentication and error handling stay in each `backend_client.py`.
 
 ## AI Server (`ai-server/`)
 
@@ -18,8 +22,8 @@ Standalone FastAPI service on port 8000. **Never touches the database directly**
 - **`auth.py`** — Decodes the JWT locally (fast reject), then resolves the user via the backend `GET /auth/me`. Returns an `AuthUser` dataclass with `id`, `name`, `token`, `is_root`. No DB lookup.
 - **`settings.py`** (in both `ai-server/` and `gymhub-mcp/`) — every environment variable the process reads, as functions that read when called (so tests and `.env` loading both work). The only other reads are `auth.SECRET_KEY` (fails fast at import) and the allow-list that `mcp_bridge.build_mcp_env` passes to the MCP subprocess.
 - **`chat_prompt.py`** — `system_prompt(name, memories, recent_workouts, locale)` and `SUPPORTED_LOCALES`.
-- **`chat_context.py`** — what a chat turn reads from the backend (history, memories, usage, profile locale, recent workouts) behind one `_read` helper that logs and falls back; `get_usage` returns `None` so the rate limit fails closed.
-- **`mcp_bridge.py`** — MCP tool schemas to Gemini declarations (`mcp_to_genai_tools`) and the minimal subprocess environment (`build_mcp_env`).
+- **`chat_context.py`** — what a chat turn reads from the backend (history, memories, usage, profile locale, the recent workouts already done, with each set built from its typed fields) behind one `_read` helper that logs and falls back; `get_usage` returns `None` so the rate limit fails closed.
+- **`mcp_bridge.py`** — MCP tool schemas to Gemini declarations (`mcp_to_genai_tools`), tool results as one text for the model, list results included (`tool_result_text`), and the minimal subprocess environment (`build_mcp_env`).
 - **`tool_logging.py`** — what the log says about a tool call: INFO has the tool name, duration and outcome; the arguments (masked) and the error text are only at DEBUG.
 - **`health_consent.py`** — what may reach Gemini without the `ai_health_data` consent: an allow-list of training and catalog tools (a new tool stays hidden until added), the health fields removed from their results, and a history reduced to the user's own messages.
 - **`cards.py`** — the card schemas (`chart`, `weekly_plan`, `pr`, `workout_summary`, `quick_replies`): strict, plain text only, size-capped; `validate(card)` raises `CardError`.
@@ -42,8 +46,8 @@ Chat persistence lives in the backend (`gymhub-backend`): see `app/routers/assis
 
 Model Context Protocol server launched as a subprocess by `ai-server` (one instance per chat request, stdio transport). Receives `GYMHUB_TOKEN`, `BACKEND_URL`, and `AI_URL` (falls back to the deprecated `AI_SERVER_URL`) via environment variables injected at spawn time. Like the AI server, it reaches all data through the backend REST API.
 
-- **`server.py`** — FastMCP entry point, registers **39 tools** (31 read + 8 write).
-- **`card_tools.py`** — card tools (read-only, no write call: a test asserts it). `show_chart(chart_id, days, title, alt)` returns `{summary, card}` for `volume_trend`, `muscle_balance`, `workout_frequency` and `session_duration`, with the points shaped like the browser guard expects. The model writes only `title` and `alt` (plain text, in the user's language; left out when it gives none, the ai-server fills them from `card_texts.py` in es, en or tr); it cannot see the numbers before calling, so everything else comes from the backend. The ai-server validates and shows the card; the tool is only listed to the model while `CHAT_CARDS_ENABLED` is on.
+- **`server.py`** — FastMCP entry point, registers **43 tools** (35 read + 8 write). Each is a declaration (signature and Spanish docstring, which is what the model reads) under `@_tool(module)`, which forwards the arguments to the function of the same name in that module.
+- **`card_tools.py`** — card tools (read-only, no write call: a test asserts it). `show_chart(chart_id, days, title, alt)` returns `{summary, card}` for `volume_trend`, `muscle_balance`, `workout_frequency` and `session_duration`, with the points shaped like the browser guard expects. The model writes only `title` and `alt` (plain text, in the user's language; left out when it gives none, the ai-server fills them from `card_texts.py` in es, en or tr); it cannot see the numbers before calling, so everything else comes from the backend. `propose_weekly_plan(title, start_date, days, notes)` returns a `weekly_plan` card: it resolves every exercise against the catalog, checks each set against its tracking type, rejects past days and writes nothing (the user adds the plan with the card's button). `show_pr(exercise_name)` shows the record from `/analytics/max-lifts`; `show_workout_summary(workout_id | last)` shows one workout (or the last one done) with its sets, records and volume, without health data; `suggest_replies(items)` offers up to 4 chips. The ai-server validates and shows the cards; these tools are only listed to the model while `CHAT_CARDS_ENABLED` is on.
 - **`read_tools.py`** — workout, analytics, health and profile read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access). It also re-exports the tools of `catalog_read_tools.py` (muscles, exercises, detail, search, media, requests) and `insight_tools.py` (correlation, trend, recovery, plan, overtraining), so the server and the tests import every read tool from one place.
 - **`tool_helpers.py`** — helpers the read modules share: day windows (`bounded_days`, `days_cutoff_str`), set parsing and grouping.
 - **`backend_client.py`** — HTTP client for the backend. Health sync errors (`detail.code` `GOOGLE_HEALTH_*`) are translated into `{error, code, message}`; `reconnect_required: true` is added when the user must reconnect Google Health. Health data comes from the provider-neutral routes `/health/{daily,sleep,sync,sync-status}` and `/workouts/{id}/sync-health`.

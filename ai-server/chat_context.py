@@ -67,10 +67,21 @@ def load_locale(token: str) -> str | None:
     return locale if locale in SUPPORTED_LOCALES else None
 
 
+# The typed fields of a set and how each reads in the prompt, in this order.
+_SET_LABELS = {"reps": "{} reps", "weight_kg": "{} kg", "duration_s": "{} s", "distance_m": "{} m"}
+
+
+def _set_label(stored: dict) -> str:
+    """A set as ``8 reps, 80 kg``; rows without typed fields fall back to the legacy pair."""
+    typed = [label.format(f"{stored[k]:g}") for k, label in _SET_LABELS.items() if stored.get(k) is not None]
+    return ", ".join(typed) or f"{stored.get('value', '')} {stored.get('measurement', '')}".strip()
+
+
 def load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict]:
-    """Load recent workouts (via backend) for context inclusion in the system prompt."""
-    cutoff = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)).isoformat()
-    workouts = _read(token, "/workouts", "recent workouts", [], params={"start_date": cutoff})
+    """The last workouts already done, for the system prompt. Planned sessions are left out."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    params = {"start_date": (now - timedelta(days=days)).isoformat(), "end_date": now.isoformat()}
+    workouts = _read(token, "/workouts", "recent workouts", [], params=params)
 
     result = []
     for w in workouts[:limit]:
@@ -78,8 +89,7 @@ def load_recent_workouts(token: str, days: int = 7, limit: int = 5) -> list[dict
         for s in w.get("exercise_sets", []):
             ex = s.get("exercise") or {}
             ex_name = ex.get("name", "Unknown")
-            label = f"{s.get('value', '')} {s.get('measurement', '')}".strip()
-            exercises.setdefault(ex_name, []).append(label)
+            exercises.setdefault(ex_name, []).append(_set_label(s))
         start = w.get("start_time", "")
         result.append({
             "date": start[:10] if start else "",

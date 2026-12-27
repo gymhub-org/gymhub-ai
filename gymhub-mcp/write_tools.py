@@ -14,7 +14,7 @@ def create_workout(args: dict, token: str) -> dict:
     title: str = args.get("title", "Workout")
     start_time: str = args.get("start_time", "")
     end_time: str = args.get("end_time", "")
-    exercises: list = args.get("exercises", [])
+    exercises: list = args.get("exercises") or []
 
     exercise_sets = []
     for ex_entry in exercises:

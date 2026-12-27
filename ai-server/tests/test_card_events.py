@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import card_events
 import settings
+from chat_prompt import system_prompt
 from .test_cards import PR
 from .test_chat_generate import FakeGemini, FakeRequest, FakeSession, Turn, call, chunk, kinds, stack, text  # noqa: F401
 
@@ -185,3 +186,11 @@ async def test_without_a_profile_language_the_accept_language_header_decides(sta
 async def test_the_title_and_alt_the_model_wrote_are_kept(stack, prime, cards_on):
     assert await _chart_title_and_alt(stack, prime, "es", title="Mi constancia", alt="Semanas de entreno") == (
         "Mi constancia", "Semanas de entreno")
+
+
+def test_the_plan_rules_are_in_the_prompt_only_with_cards_on():
+    with_cards, without = system_prompt("Ana", cards=True), system_prompt("Ana")
+    assert "propose_weekly_plan" in with_cards and "Do not ask for a textual confirmation" in with_cards
+    assert "propose_weekly_plan" not in without
+    for tool in ("show_pr", "show_workout_summary", "suggest_replies"):
+        assert tool in with_cards and tool not in without

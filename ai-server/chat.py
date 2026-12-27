@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
-from mcp.types import TextContent
 from pydantic import BaseModel
 
 import backend_client
@@ -38,6 +37,7 @@ from mcp_bridge import (
     build_mcp_env as _build_mcp_env,
     json_schema_to_genai as _json_schema_to_genai,  # noqa: F401  (kept importable from chat)
     mcp_to_genai_tools as _mcp_to_genai_tools,
+    tool_result_text,
 )
 from tool_logging import mask_args, outcome
 
@@ -268,8 +268,7 @@ async def _generate(
                                     result_text = json.dumps({"error": f"The tool {fn_name} is not available"})
                                 else:
                                     tool_result = await session.call_tool(fn_name, fn_args)
-                                    block = tool_result.content[0] if tool_result.content else None
-                                    result_text = cast(TextContent, block).text if block else "{}"
+                                    result_text = tool_result_text(tool_result)
                                     if not health_allowed:
                                         result_text = health_consent.strip_health(result_text)
                                 status = outcome(result_text)

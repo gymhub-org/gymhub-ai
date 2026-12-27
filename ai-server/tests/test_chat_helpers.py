@@ -1,5 +1,6 @@
 """Tests for chat.py helpers and the cheap /chat guard branches."""
 
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -83,10 +84,39 @@ def test_get_usage_helper(fake_backend):
     assert chat._get_usage("tok")["used"] == 3
 
 
+def _days_from_now(days: int) -> str:
+    moment = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=days)
+    return moment.isoformat(timespec="seconds")
+
+
+def test_planned_sessions_do_not_hide_the_last_workout(fake_backend):
+    planned = [{"start_time": _days_from_now(n), "title": f"Planned {n}"} for n in range(1, 6)]
+    fake_backend.workouts = planned + [{"start_time": _days_from_now(-1), "title": "Done"}]
+
+    assert [w["title"] for w in chat._load_recent_workouts("tok")] == ["Done"]
+
+
+@pytest.mark.parametrize("stored, label", [
+    ({"reps": 8, "weight_kg": 80.0, "value": "80", "measurement": "kg"}, "8 reps, 80 kg"),
+    ({"reps": 12}, "12 reps"),
+    ({"duration_s": 90.0}, "90 s"),
+    ({"duration_s": 600.0, "distance_m": 2000.0}, "600 s, 2000 m"),
+    ({"value": "100", "measurement": "kg"}, "100 kg"),
+])
+def test_recent_sets_are_built_from_their_typed_fields(fake_backend, stored, label):
+    fake_backend.workouts = [{
+        "start_time": _days_from_now(-1),
+        "title": "Done",
+        "exercise_sets": [{"exercise": {"name": "Row"}, **stored}],
+    }]
+
+    assert chat._load_recent_workouts("tok")[0]["exercises"] == {"Row": [label]}
+
+
 def test_load_recent_workouts_helper(fake_backend):
     fake_backend.workouts = [
         {
-            "start_time": "2026-06-01T10:00:00",
+            "start_time": _days_from_now(-1),
             "title": "Pierna",
             "exercise_sets": [
                 {"exercise": {"name": "Sentadilla"}, "value": "100", "measurement": "kg"}

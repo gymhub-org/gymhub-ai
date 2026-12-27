@@ -1,8 +1,10 @@
-"""Bridge to the MCP tool server: MCP tool schemas as Gemini declarations, and the subprocess environment."""
+"""Bridge to the MCP tool server: tool schemas as Gemini declarations, results as text, and the subprocess environment."""
 
+import json
 import os
 
 from google.genai import types as genai_types
+from mcp.types import CallToolResult
 
 import settings
 from auth import AuthUser
@@ -38,6 +40,25 @@ def mcp_to_genai_tools(mcp_tools: list) -> list[genai_types.ToolUnion]:
             parameters=json_schema_to_genai(schema) if schema.get("properties") else None,
         ))
     return [genai_types.Tool(function_declarations=declarations)] if declarations else []
+
+
+def _parsed(text: str):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def tool_result_text(result: CallToolResult) -> str:
+    """Everything a tool answered, as one text for the model.
+
+    A tool that returns a list gets one content block per item from FastMCP, so more than one block is
+    put back together as a JSON array.
+    """
+    texts = [getattr(block, "text", "") for block in result.content]
+    if len(texts) > 1:
+        return json.dumps([_parsed(t) for t in texts], ensure_ascii=False)
+    return texts[0] if texts else "{}"
 
 
 # Variables the MCP subprocess may inherit besides the per-request ones. Anything

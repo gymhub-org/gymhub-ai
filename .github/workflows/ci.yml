@@ -45,10 +45,10 @@ jobs:
             workflows:
               - '.github/workflows/**'
             ai_server:
-              - 'ai-server/**'
+              - '{ai-server,shared}/**'
               - '!**/*.md'
             mcp:
-              - 'gymhub-mcp/**'
+              - '{gymhub-mcp,shared}/**'
               - '!**/*.md'
             # The image contains both packages; it is rebuilt only when its definition or dependencies change.
             docker:
@@ -119,6 +119,9 @@ jobs:
           uv pip install -r requirements-dev.txt
       - name: Type check (mypy)
         run: uv run --no-sync mypy
+      # Lint and test runs inside each package, which does not reach the folder they share.
+      - name: Lint shared code
+        run: uv run --no-sync ruff check ../shared
 
   trivy-fs:
     name: Trivy filesystem scan
