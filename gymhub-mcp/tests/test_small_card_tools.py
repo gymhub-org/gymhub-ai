@@ -84,6 +84,18 @@ def test_the_last_workout_is_the_newest_one_done_not_a_missed_plan(fake):
     assert "end_date" in fake.params_for("/workouts")
 
 
+def test_the_last_workout_is_never_a_missed_plan(fake):
+    fake.set("/workouts", [{**WORKOUT, "exercise_sets": [_set(1, reps=8, weight_kg=80.0, is_completed=False)]}])
+    out = card_tools.show_workout_summary({"last": True})
+    assert "error" in out and "card" not in out
+
+
+def test_an_old_unticked_workout_is_still_the_last_one(fake):
+    old = {**WORKOUT, "exercise_sets": [_set(1, weight_kg=80.0, value="80", measurement="kg", is_completed=False)]}
+    fake.set("/workouts", [old])
+    assert card_tools.show_workout_summary({"last": True})["card"]["data"]["workout_id"] == WORKOUT_ID
+
+
 @pytest.mark.parametrize("args", [{}, {"last": True}], ids=["no-id", "no-workouts"])
 def test_a_summary_without_a_workout_is_an_error(fake, args):
     out = card_tools.show_workout_summary(args)

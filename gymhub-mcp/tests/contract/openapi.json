@@ -1,6 +1,67 @@
 {
   "components": {
     "schemas": {
+      "AccountDeleted": {
+        "properties": {
+          "calendar_events": {
+            "$ref": "#/components/schemas/DeletedCalendarEvents"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          }
+        },
+        "required": [
+          "message",
+          "calendar_events"
+        ],
+        "title": "AccountDeleted",
+        "type": "object"
+      },
+      "AccountDeletion": {
+        "properties": {
+          "confirm": {
+            "const": "DELETE",
+            "description": "Has to be exactly DELETE",
+            "title": "Confirm",
+            "type": "string"
+          },
+          "delete_calendar_events": {
+            "default": false,
+            "description": "Also delete the Calendar events GymHub created",
+            "title": "Delete Calendar Events",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "AccountDeletion",
+        "type": "object"
+      },
       "AnalyticsSummary": {
         "description": "KPI summary with current and previous period for trend comparison.",
         "properties": {
@@ -112,6 +173,95 @@
         "title": "CalendarCreated",
         "type": "object"
       },
+      "CalendarHealthCleanup": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "cleaned": {
+            "title": "Cleaned",
+            "type": "integer"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "found": {
+            "description": "Events with a health block",
+            "title": "Found",
+            "type": "integer"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "dry_run",
+          "checked",
+          "found",
+          "cleaned",
+          "failed"
+        ],
+        "title": "CalendarHealthCleanup",
+        "type": "object"
+      },
+      "CalendarHealthCleanupRequest": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "next_cursor of the previous call",
+            "title": "After"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Events checked in this call",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "CalendarHealthCleanupRequest",
+        "type": "object"
+      },
+      "CalendarHealthSetting": {
+        "properties": {
+          "calendar_health_metrics": {
+            "title": "Calendar Health Metrics",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "calendar_health_metrics"
+        ],
+        "title": "CalendarHealthSetting",
+        "type": "object"
+      },
       "CalendarOption": {
         "description": "A Google Calendar the user can choose to sync to.",
         "properties": {
@@ -143,6 +293,17 @@
       },
       "CalendarSelected": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -166,14 +327,52 @@
         "type": "object"
       },
       "CalendarSyncResult": {
+        "description": "``message`` is the summary in the request locale; the counts let a client build its own.",
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "correlation_id": {
             "title": "Correlation Id",
             "type": "string"
           },
+          "deleted": {
+            "default": 0,
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "kept_unchanged": {
+            "default": 0,
+            "title": "Kept Unchanged",
+            "type": "integer"
+          },
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "processed": {
+            "default": 0,
+            "title": "Processed",
+            "type": "integer"
+          },
+          "sync_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync Type"
           }
         },
         "required": [
@@ -358,6 +557,23 @@
       "ChatMessageCreate": {
         "description": "Payload to record a chat message. Only user/assistant turns may be stored: a stored\n``system`` message would be replayed to the model as trusted instructions.",
         "properties": {
+          "cards": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cards of an assistant message; stored as opaque data (the AI server owns the card schema)",
+            "title": "Cards"
+          },
           "content": {
             "description": "Message text content",
             "maxLength": 4000,
@@ -385,6 +601,22 @@
       "ChatMessageItem": {
         "description": "A single chat message exchanged with the assistant.",
         "properties": {
+          "cards": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cards shown with an assistant message",
+            "title": "Cards"
+          },
           "content": {
             "description": "Message text content",
             "title": "Content",
@@ -446,6 +678,99 @@
           "used"
         ],
         "title": "ChatUsageInfo",
+        "type": "object"
+      },
+      "ConsentGrant": {
+        "description": "Body of ``PUT /users/me/consents/{purpose}``.",
+        "properties": {
+          "version": {
+            "description": "Version of the text the user accepted",
+            "maxLength": 32,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ConsentGrant",
+        "type": "object"
+      },
+      "ConsentList": {
+        "properties": {
+          "consents": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentState"
+            },
+            "title": "Consents",
+            "type": "array"
+          }
+        },
+        "required": [
+          "consents"
+        ],
+        "title": "ConsentList",
+        "type": "object"
+      },
+      "ConsentState": {
+        "description": "One purpose in ``GET /users/me/consents``; times are UTC.",
+        "properties": {
+          "current_version": {
+            "title": "Current Version",
+            "type": "string"
+          },
+          "granted": {
+            "description": "True only for the current version of the text",
+            "title": "Granted",
+            "type": "boolean"
+          },
+          "granted_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted At"
+          },
+          "granted_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted Version"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "required": [
+          "purpose",
+          "current_version",
+          "granted",
+          "granted_version",
+          "granted_at",
+          "withdrawn_at"
+        ],
+        "title": "ConsentState",
         "type": "object"
       },
       "CreatedHealthActivity": {
@@ -533,6 +858,90 @@
           "date"
         ],
         "title": "DailyHealth",
+        "type": "object"
+      },
+      "DeletedCalendarEvents": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "not_deleted": {
+            "description": "Asked for but not done; they stay in the calendar",
+            "title": "Not Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted",
+          "not_deleted"
+        ],
+        "title": "DeletedCalendarEvents",
+        "type": "object"
+      },
+      "DeletedHealthData": {
+        "properties": {
+          "daily_health": {
+            "title": "Daily Health",
+            "type": "integer"
+          },
+          "sleep_logs": {
+            "title": "Sleep Logs",
+            "type": "integer"
+          },
+          "workout_health_data": {
+            "title": "Workout Health Data",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sleep_logs",
+          "daily_health",
+          "workout_health_data"
+        ],
+        "title": "DeletedHealthData",
+        "type": "object"
+      },
+      "Disconnected": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          },
+          "revoked_at_google": {
+            "description": "False: the access still shows in the Google account",
+            "title": "Revoked At Google",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "revoked_at_google"
+        ],
+        "title": "Disconnected",
         "type": "object"
       },
       "Exercise": {
@@ -1787,6 +2196,22 @@
       },
       "HealthBulkSyncResponse": {
         "properties": {
+          "calendar_updated": {
+            "default": 0,
+            "title": "Calendar Updated",
+            "type": "integer"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "correlation_id": {
             "title": "Correlation Id",
             "type": "string"
@@ -1815,6 +2240,16 @@
           },
           "outcome": {
             "$ref": "#/components/schemas/SyncOutcome"
+          },
+          "remaining": {
+            "default": 0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "repaired": {
+            "default": 0,
+            "title": "Repaired",
+            "type": "integer"
           },
           "skipped": {
             "anyOf": [
@@ -1847,6 +2282,17 @@
       },
       "HealthCreateMissingResponse": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "correlation_id": {
             "title": "Correlation Id",
             "type": "string"
@@ -2047,6 +2493,53 @@
         "title": "HealthData",
         "type": "object"
       },
+      "HealthDisconnected": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "deleted": {
+            "$ref": "#/components/schemas/DeletedHealthData",
+            "description": "Rows removed; all zero when the data was kept"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          },
+          "revoked_at_google": {
+            "description": "False: the access still shows in the Google account",
+            "title": "Revoked At Google",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "revoked_at_google",
+          "deleted"
+        ],
+        "title": "HealthDisconnected",
+        "type": "object"
+      },
       "HealthMetricsSyncResult": {
         "properties": {
           "days_synced": {
@@ -2074,6 +2567,61 @@
               }
             ],
             "title": "From Date"
+          },
+          "has_data": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Data"
+          },
+          "last_daily_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Daily Date"
+          },
+          "last_sleep_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sleep Date"
+          },
+          "last_synced_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Synced At"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
           },
           "sleep_synced": {
             "title": "Sleep Synced",
@@ -2131,6 +2679,33 @@
           "has_data"
         ],
         "title": "HealthSyncStatus",
+        "type": "object"
+      },
+      "LocaleInfo": {
+        "description": "A supported language, as listed by ``GET /locales``.",
+        "properties": {
+          "code": {
+            "description": "Locale code, e.g. 'es'",
+            "title": "Code",
+            "type": "string"
+          },
+          "native_name": {
+            "description": "Name of the language in itself, e.g. 'Espa\u00f1ol'",
+            "title": "Native Name",
+            "type": "string"
+          },
+          "tag": {
+            "description": "BCP-47 tag, e.g. 'es-ES'",
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "native_name",
+          "tag"
+        ],
+        "title": "LocaleInfo",
         "type": "object"
       },
       "MaxLift": {
@@ -2204,9 +2779,32 @@
       },
       "MessageOut": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
           }
         },
         "required": [
@@ -2783,6 +3381,12 @@
       "User": {
         "description": "Schema for returning user details.",
         "properties": {
+          "calendar_health_metrics": {
+            "default": false,
+            "description": "Whether health values are written into Calendar events",
+            "title": "Calendar Health Metrics",
+            "type": "boolean"
+          },
           "email": {
             "description": "User's email address",
             "format": "email",
@@ -2839,7 +3443,7 @@
                 "type": "null"
               }
             ],
-            "description": "Chosen language (es, en); null = not chosen yet",
+            "description": "Chosen language (code of a supported locale, see GET /locales); null = not chosen yet",
             "title": "Locale"
           },
           "name": {
@@ -2889,7 +3493,7 @@
         "description": "Body of ``PUT /users/me/locale``.",
         "properties": {
           "locale": {
-            "description": "One of the supported locales (es, en)",
+            "description": "Code of a supported locale (see GET /locales)",
             "title": "Locale",
             "type": "string"
           }
@@ -3143,6 +3747,17 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "description": "How to render the workout: 'planned', 'strength' or 'cardio'",
+            "enum": [
+              "planned",
+              "strength",
+              "cardio"
+            ],
+            "readOnly": true,
+            "title": "Kind",
+            "type": "string"
+          },
           "start_time": {
             "description": "Start time of the workout in ISO 8601 format",
             "format": "date-time",
@@ -3165,7 +3780,8 @@
           "end_time",
           "title",
           "id",
-          "user_id"
+          "user_id",
+          "kind"
         ],
         "title": "Workout",
         "type": "object"
@@ -3227,6 +3843,29 @@
         "title": "WorkoutFrequencyPoint",
         "type": "object"
       },
+      "WorkoutTimeUpdate": {
+        "description": "Schema for moving a workout in time, keeping its title and sets.",
+        "properties": {
+          "end_time": {
+            "description": "End time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "End Time",
+            "type": "string"
+          },
+          "start_time": {
+            "description": "Start time of the workout in ISO 8601 format",
+            "format": "date-time",
+            "title": "Start Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time"
+        ],
+        "title": "WorkoutTimeUpdate",
+        "type": "object"
+      },
       "WorkoutUpdate": {
         "description": "Schema for updating an existing workout.",
         "properties": {
@@ -3276,7 +3915,7 @@
   "info": {
     "title": "GymHub Backend v2",
     "version": "0.1.0",
-    "x-gymhub-backend-commit": "413c944075874fd8726196d8daf493376b05dea6"
+    "x-gymhub-backend-commit": "df907bd147aa67244ced4d986373df271f55c686"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3410,8 +4049,30 @@
     },
     "/analytics/max-lifts": {
       "get": {
-        "description": "Maximum lift recorded for each exercise by the current user.\n\nReturns the max from the last 60 days; if no records exist in that window,\nfalls back to the all-time max.",
+        "description": "Maximum lift recorded for each exercise by the current user.\n\nReturns the max from the last 60 days; if no records exist in that window,\nfalls back to the all-time max. With ``days``, only exercises trained in that window are returned,\neach with its max inside it.",
         "operationId": "get_max_lifts_analytics_max_lifts_get",
+        "parameters": [
+          {
+            "description": "Only list exercises trained in the last N days",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 3650,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only list exercises trained in the last N days",
+              "title": "Days"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3426,6 +4087,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -4028,6 +4699,78 @@
         ]
       }
     },
+    "/auth/calendar": {
+      "delete": {
+        "description": "Forget the Calendar tokens, calendar choice and sync position. Events are left alone.\n\nThe grant is revoked at Google only without a connected Google Health: revoking any token removes\nevery grant of the Google Cloud project, which both OAuth clients belong to.",
+        "operationId": "disconnect_calendar_auth_calendar_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disconnected"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Disconnect Calendar",
+        "tags": [
+          "auth"
+        ]
+      },
+      "post": {
+        "description": "Grant Calendar access to the signed-in user. Another Google account is refused: nothing is stored.",
+        "operationId": "connect_calendar_auth_calendar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connect Calendar",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/auth/google": {
       "post": {
         "description": "Exchange a Google authorization code for JWT tokens. Sets an HttpOnly refresh-token cookie.",
@@ -4072,16 +4815,40 @@
     },
     "/auth/health": {
       "delete": {
-        "description": "Revoke and forget the Google Health tokens. Synced data is kept.",
+        "description": "Forget the Google Health tokens.\n\nSynced data is kept unless ``delete_data`` is true. Workouts, their sets and weight logs always stay.\nThe grant is revoked at Google only without a connected Calendar: revoking any token removes every\ngrant of the Google Cloud project, which both OAuth clients belong to.",
         "operationId": "health_disconnect_auth_health_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "delete_data",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Delete Data",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDisconnected"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -4231,6 +4998,33 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout-all": {
+      "post": {
+        "description": "End every session of the user, this one included.",
+        "operationId": "logout_everywhere_auth_logout_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Logout Everywhere",
         "tags": [
           "auth"
         ]
@@ -4885,8 +5679,22 @@
     },
     "/exercises/cleanup-unused": {
       "post": {
-        "description": "Deletes all exercises that have no associated exercise sets (usage_count = 0).",
+        "description": "Root-only: deletes the ``pending`` exercises that have no sets; the catalog is never touched.\n\nA dry run (the default) only lists them: ``{\"dry_run\", \"deleted\", \"count\", \"exercises\": [{id, name}]}``.\nPass ``?dry_run=false`` to delete. Library, legacy, custom and approved exercises are kept even\nwhen no set uses them.",
         "operationId": "cleanup_unused_exercises_exercises_cleanup_unused_post",
+        "parameters": [
+          {
+            "description": "List what would be deleted without deleting; send false to delete",
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "List what would be deleted without deleting; send false to delete",
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4895,6 +5703,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -5788,7 +6606,7 @@
     },
     "/health/sync": {
       "post": {
-        "description": "Smart incremental sync of health provider sleep and daily activity.\n\nFirst call (or ``full=True``): fetches up to 365 days of history using batch\nAPIs (~10 API calls). Subsequent calls: re-fetch a rolling overlap window so\nlate-arriving wearable data corrects previously stored days.",
+        "description": "Smart incremental sync of health provider sleep and daily activity.\n\nFirst call (or ``full=True``): fetches up to 365 days of history using batch\nAPIs (split at the provider's range limits). Subsequent calls: re-fetch a rolling overlap window so\nlate-arriving wearable data corrects previously stored days.",
         "operationId": "sync_health_data_health_sync_post",
         "parameters": [
           {
@@ -5861,6 +6679,32 @@
         "summary": "Get Sync Status",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/locales": {
+      "get": {
+        "description": "The languages the API supports (one folder each under ``app/i18n/locales``). Public.",
+        "operationId": "list_locales_locales_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LocaleInfo"
+                  },
+                  "title": "Response List Locales Locales Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Locales",
+        "tags": [
+          "locales"
         ]
       }
     },
@@ -6081,6 +6925,266 @@
         "summary": "Update Muscle",
         "tags": [
           "exercises"
+        ]
+      }
+    },
+    "/users/me": {
+      "delete": {
+        "description": "Delete the account and everything that belongs to it; it cannot be undone.\n\nGoogle being unreachable does not stop it. The shared catalog stays.",
+        "operationId": "delete_account_users_me_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Account",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/calendar-health-metrics": {
+      "put": {
+        "description": "Allow or forbid health values in Calendar events; off by default.",
+        "operationId": "set_calendar_health_metrics_users_me_calendar_health_metrics_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarHealthSetting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarHealthSetting"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Calendar Health Metrics",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/consents": {
+      "get": {
+        "description": "Every purpose with the current state of the user's consent to it.",
+        "operationId": "list_consents_users_me_consents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Consents",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/consents/{purpose}": {
+      "delete": {
+        "description": "Withdraw consent; it takes effect on the next request and the history is kept.",
+        "operationId": "withdraw_consent_users_me_consents__purpose__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "enum": [
+                "health_sync",
+                "ai_chat",
+                "ai_health_data"
+              ],
+              "title": "Purpose",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Withdraw Consent",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "description": "Consent to the current text of a purpose; 422 for any other version.",
+        "operationId": "grant_consent_users_me_consents__purpose__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purpose",
+            "required": true,
+            "schema": {
+              "enum": [
+                "health_sync",
+                "ai_chat",
+                "ai_health_data"
+              ],
+              "title": "Purpose",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentGrant"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Grant Consent",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/me/export": {
+      "get": {
+        "description": "Download everything the user owns as a versioned JSON document; no tokens or internal fields.",
+        "operationId": "export_data_users_me_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Data",
+        "tags": [
+          "users"
         ]
       }
     },
@@ -6415,6 +7519,53 @@
         ]
       }
     },
+    "/workouts/calendar-health-cleanup": {
+      "post": {
+        "description": "Remove health values already written into events, one batch per call; a dry run unless asked.",
+        "operationId": "clean_health_from_calendar_workouts_calendar_health_cleanup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarHealthCleanupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarHealthCleanup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clean Health From Calendar",
+        "tags": [
+          "workouts"
+        ]
+      }
+    },
     "/workouts/calendars": {
       "get": {
         "description": "List the Google Calendars available to the current user.",
@@ -6702,9 +7853,9 @@
       }
     },
     "/workouts/sync-all": {
-      "get": {
+      "post": {
         "description": "Synchronize all relevant workouts from Google Calendar for the current user.",
-        "operationId": "sync_all_from_calendar_workouts_sync_all_get",
+        "operationId": "sync_all_from_calendar_workouts_sync_all_post",
         "parameters": [
           {
             "in": "header",
@@ -7072,38 +8223,6 @@
         ]
       }
     },
-    "/workouts/test-parse": {
-      "get": {
-        "description": "Fetch raw calendar events and return their parsed results for debugging.",
-        "operationId": "test_parse_calendar_events_workouts_test_parse_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "title": "Response Test Parse Calendar Events Workouts Test Parse Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Test Parse Calendar Events",
-        "tags": [
-          "workouts"
-        ]
-      }
-    },
     "/workouts/{workout_id}": {
       "delete": {
         "description": "Delete a workout and its corresponding Google Calendar event.",
@@ -7193,6 +8312,62 @@
           }
         ],
         "summary": "Get Workout",
+        "tags": [
+          "workouts"
+        ]
+      },
+      "patch": {
+        "description": "Change a workout's start and end, auto-sync health data, and update the Calendar event.",
+        "operationId": "reschedule_workout_workouts__workout_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutTimeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reschedule Workout",
         "tags": [
           "workouts"
         ]

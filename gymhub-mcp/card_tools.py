@@ -15,6 +15,7 @@ import backend_client
 from exercise_resolution import label, resolve_exercise
 from set_fields import SET_FIELDS, build_set, check_for_type, describe_set
 from tool_helpers import bounded_days, duration_min_from_workout
+from workout_state import was_done
 
 MAX_PERIOD_DAYS = 365
 MAX_POINTS = 400
@@ -281,15 +282,12 @@ def show_pr(args: dict) -> dict:
 
 
 def _last_done_workout() -> dict:
-    """The newest workout with a completed set; a planned session that was missed is not one."""
+    """The newest workout that was done; a planned session that was missed is not one."""
     now = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     workouts = backend_client.get("/workouts", {"end_date": now})
     if backend_client.is_error(workouts):
         return workouts
-    if not workouts:
-        return {"error": "There are no workouts yet."}
-    done = (w for w in workouts if any(s.get("is_completed") for s in w.get("exercise_sets", [])))
-    return next(done, workouts[0])
+    return next((w for w in workouts if was_done(w)), {"error": "There are no workouts done yet."})
 
 
 def _set_text(stored: dict) -> str:

@@ -13,6 +13,8 @@ gymhub-mcp/   MCP server — GymHub tools exposed to the AI
 
 - **`backend_transport.py`** — sends a request to the backend for both processes, following only a same-origin GET redirect so the user's token never leaves the backend's host. Authentication and error handling stay in each `backend_client.py`.
 
+- **`workout_state.py`** — `was_done(workout)`, used by the recent workouts of the prompt and by the "last workout" card: a completed set, a set from before sets had reps, duration or distance (never ticked, but real history), or health data. A session that was only planned is none of these.
+
 ## AI Server (`ai-server/`)
 
 Standalone FastAPI service on port 8000. **Never touches the database directly** — chat history, memory, rate-limit usage, the user profile and workout data are all read and written through the backend REST API (`/assistant/*`, `/auth/me`, `/users/me/consents`, `/workouts`), authenticated with the end user's JWT. It validates the same JWT tokens as the backend (shared `SECRET_KEY`).

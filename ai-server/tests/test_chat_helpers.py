@@ -91,7 +91,8 @@ def _days_from_now(days: int) -> str:
 
 def test_planned_sessions_do_not_hide_the_last_workout(fake_backend):
     planned = [{"start_time": _days_from_now(n), "title": f"Planned {n}"} for n in range(1, 6)]
-    fake_backend.workouts = planned + [{"start_time": _days_from_now(-1), "title": "Done"}]
+    done = {"start_time": _days_from_now(-1), "title": "Done", "exercise_sets": [{"is_completed": True}]}
+    fake_backend.workouts = planned + [done]
 
     assert [w["title"] for w in chat._load_recent_workouts("tok")] == ["Done"]
 
@@ -107,10 +108,42 @@ def test_recent_sets_are_built_from_their_typed_fields(fake_backend, stored, lab
     fake_backend.workouts = [{
         "start_time": _days_from_now(-1),
         "title": "Done",
-        "exercise_sets": [{"exercise": {"name": "Row"}, **stored}],
+        "exercise_sets": [{"exercise": {"name": "Row"}, "is_completed": True, **stored}],
     }]
 
     assert chat._load_recent_workouts("tok")[0]["exercises"] == {"Row": [label]}
+
+
+def _session(title, days_ago=1, sets=(), **extra):
+    return {"start_time": _days_from_now(-days_ago), "title": title, "exercise_sets": list(sets), **extra}
+
+
+def _row(done=False, **fields):
+    return {"exercise": {"name": "Row"}, "is_completed": done, **fields}
+
+
+@pytest.mark.parametrize("workout, was_done", [
+    (_session("planned", sets=[_row(reps=8, weight_kg=80.0)]), False),
+    (_session("planned cardio", sets=[_row(distance_m=5000.0)]), False),
+    (_session("planned hold", sets=[_row(duration_s=60.0)]), False),
+    (_session("no sets"), False),
+    (_session("one set ticked", sets=[_row(reps=8), _row(done=True, reps=8)]), True),
+    # Rows written before sets had their own fields were never ticked: they are real history.
+    (_session("old weight only", sets=[_row(weight_kg=80.0, value="80", measurement="kg")]), True),
+    (_session("old text value", sets=[_row(value="PB", measurement="kg")]), True),
+    (_session("tracked by the watch", health_data={"duration_ms": 1_800_000}), True),
+], ids=lambda v: v["title"] if isinstance(v, dict) else "")
+def test_only_sessions_that_were_done_reach_the_recent_workouts(fake_backend, workout, was_done):
+    fake_backend.workouts = [workout]
+
+    assert [w["title"] for w in chat._load_recent_workouts("tok")] == ([workout["title"]] if was_done else [])
+
+
+def test_missed_sessions_do_not_take_the_places_of_done_ones(fake_backend):
+    missed = [_session(f"missed {n}", days_ago=n, sets=[_row(reps=8)]) for n in range(1, 6)]
+    fake_backend.workouts = missed + [_session("done", days_ago=6, sets=[_row(done=True, reps=8)])]
+
+    assert [w["title"] for w in chat._load_recent_workouts("tok")] == ["done"]
 
 
 def test_load_recent_workouts_helper(fake_backend):

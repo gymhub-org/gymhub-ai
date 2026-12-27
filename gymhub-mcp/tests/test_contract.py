@@ -109,7 +109,7 @@ def test_a_contract_violation_is_not_swallowed_by_except_exception(fake):
 
 def test_an_undeclared_query_param_is_rejected(fake):
     with pytest.raises(ContractViolation, match="does not declare the query param 'days'"):
-        fake.get("/analytics/max-lifts", {"days": 3650})
+        fake.get("/auth/me", {"days": 3650})
     fake.violations.clear()
 
 
