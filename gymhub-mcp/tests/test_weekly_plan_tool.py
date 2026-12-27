@@ -91,3 +91,11 @@ def test_the_tool_asks_for_the_fine_muscle_groups_from_the_catalog():
     for group in ("cuádriceps", "femoral", "glúteos", "gemelos", "aductores", "abductores", "antebrazo"):
         assert group in doc
     assert "list_exercises" in doc
+
+
+def test_the_tool_is_called_right_away_and_its_button_is_not_named():
+    doc = server.propose_weekly_plan.__doc__
+
+    assert "en el mismo turno" in doc
+    assert "sin escribirlo antes en texto" in doc
+    assert "no cites su texto" in doc
