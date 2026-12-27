@@ -5,9 +5,13 @@ ai-server/    Standalone FastAPI AI service (Gemini + MCP, port 8000)
 gymhub-mcp/   MCP server — GymHub tools exposed to the AI
 ```
 
-`ai-server/chat.py` spawns `../gymhub-mcp/server.py`, so both folders must keep their relative layout
+`ai-server/chat.py` spawns `../gymhub-mcp/server.py`, and both import `shared/`, so the folders must keep their relative layout
 (`ai-server/Dockerfile` builds from the repo root). Sibling repositories: `gymhub-backend`,
 `gymhub-frontend`. Project-wide docs: <https://github.com/gymhub-org/.github>.
+
+## Shared (`shared/`)
+
+- **`backend_transport.py`** — sends a request to the backend for both processes, following only a same-origin GET redirect so the user's token never leaves the backend's host. Authentication and error handling stay in each `backend_client.py`.
 
 ## AI Server (`ai-server/`)
 
@@ -42,7 +46,7 @@ Chat persistence lives in the backend (`gymhub-backend`): see `app/routers/assis
 
 Model Context Protocol server launched as a subprocess by `ai-server` (one instance per chat request, stdio transport). Receives `GYMHUB_TOKEN`, `BACKEND_URL`, and `AI_URL` (falls back to the deprecated `AI_SERVER_URL`) via environment variables injected at spawn time. Like the AI server, it reaches all data through the backend REST API.
 
-- **`server.py`** — FastMCP entry point, registers **43 tools** (35 read + 8 write).
+- **`server.py`** — FastMCP entry point, registers **43 tools** (35 read + 8 write). Each is a declaration (signature and Spanish docstring, which is what the model reads) under `@_tool(module)`, which forwards the arguments to the function of the same name in that module.
 - **`card_tools.py`** — card tools (read-only, no write call: a test asserts it). `show_chart(chart_id, days, title, alt)` returns `{summary, card}` for `volume_trend`, `muscle_balance`, `workout_frequency` and `session_duration`, with the points shaped like the browser guard expects. The model writes only `title` and `alt` (plain text, in the user's language; left out when it gives none, the ai-server fills them from `card_texts.py` in es, en or tr); it cannot see the numbers before calling, so everything else comes from the backend. `propose_weekly_plan(title, start_date, days, notes)` returns a `weekly_plan` card: it resolves every exercise against the catalog, checks each set against its tracking type, rejects past days and writes nothing (the user adds the plan with the card's button). `show_pr(exercise_name)` shows the record from `/analytics/max-lifts`; `show_workout_summary(workout_id | last)` shows one workout (or the last one done) with its sets, records and volume, without health data; `suggest_replies(items)` offers up to 4 chips. The ai-server validates and shows the cards; these tools are only listed to the model while `CHAT_CARDS_ENABLED` is on.
 - **`read_tools.py`** — workout, analytics, health and profile read tools; all fetch the user's data through the backend REST API via `backend_client` (no direct DB access). It also re-exports the tools of `catalog_read_tools.py` (muscles, exercises, detail, search, media, requests) and `insight_tools.py` (correlation, trend, recovery, plan, overtraining), so the server and the tests import every read tool from one place.
 - **`tool_helpers.py`** — helpers the read modules share: day windows (`bounded_days`, `days_cutoff_str`), set parsing and grouping.

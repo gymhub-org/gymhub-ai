@@ -7,12 +7,18 @@ access here keeps validation and business rules in the backend and makes the
 tools trivial to test (only this module talks to the network).
 """
 
+import sys
+from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse, urljoin
 
 import httpx
 
 import settings
+
+# The transport is shared with the other process; both folders sit next to ``shared/``.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "shared"))
+
+from backend_transport import send  # noqa: E402
 
 DEFAULT_TIMEOUT = 30.0
 
@@ -68,24 +74,8 @@ def _request(method: str, path: str, *, params: dict | None = None, json: dict |
     On any HTTP or transport error returns ``{"error": ...}`` so the tools
     degrade gracefully instead of raising into the model's tool loop.
     """
-    url = f"{_base_url()}{path}"
     try:
-        resp = httpx.request(method, url, params=params, json=json,
-                             headers=_headers(), timeout=timeout,
-                             follow_redirects=False)
-        # Follow same-origin redirects for GET only (handles FastAPI trailing-slash 307).
-        # POST/PUT/DELETE never follow redirects — prevents credential forwarding to unintended targets.
-        # Use URL parsing (not string prefix) to validate same scheme+host+port.
-        if method.upper() == "GET" and resp.status_code in (301, 302, 307, 308):
-            location = resp.headers.get("location", "")
-            base = _base_url()
-            base_p = urlparse(base)
-            abs_url = urljoin(base + "/", location)
-            tgt = urlparse(abs_url)
-            if (tgt.scheme in ("http", "https") and
-                    (tgt.scheme, tgt.hostname, tgt.port) == (base_p.scheme, base_p.hostname, base_p.port)):
-                resp = httpx.request("GET", abs_url, headers=_headers(),
-                                     timeout=timeout, follow_redirects=False)
+        resp = send(method, _base_url(), path, _headers(), params=params, json=json, timeout=timeout)
         resp.raise_for_status()
         if resp.status_code == 204 or not resp.content:
             return {}
