@@ -107,6 +107,8 @@ def get_workouts(days: int = 30, limit: int = 20) -> dict:
 
     Devuelve título, fecha, duración, ejercicios agrupados con sus series y métricas de salud
     (calorías, FC media, zonas AZM). Útil para responder preguntas sobre sesiones recientes.
+    status: "done" (hecho) o "planned" (planificado y sin hacer, futuro o saltado); no presentes uno
+    "planned" como entrenado.
     """
 
 
@@ -203,6 +205,7 @@ def get_workout_count_in_period(start_date: str, end_date: str) -> dict:
 
     start_date / end_date: formato YYYY-MM-DD.
     Devuelve {count, start_date, end_date}.
+    count son solo los hechos; planned_count, los planificados sin hacer.
     """
 
 
@@ -212,6 +215,8 @@ def get_workouts_in_period(start_date: str, end_date: str) -> list | dict:
 
     start_date / end_date: formato YYYY-MM-DD.
     Cada workout incluye id, título, fecha, duración en minutos y ejercicios agrupados con sus series.
+    status: "done" (hecho) o "planned" (planificado y sin hacer, futuro o saltado); no presentes uno
+    "planned" como entrenado.
     """
 
 
@@ -265,6 +270,8 @@ def get_workout_detail(workout_id: str) -> dict:
 
     workout_id: id obtenido de get_workouts o get_workouts_in_period. Devuelve error si no existe
     o no pertenece al usuario.
+    status: "done" (hecho) o "planned" (planificado y sin hacer, futuro o saltado); no presentes uno
+    "planned" como entrenado.
     """
 
 

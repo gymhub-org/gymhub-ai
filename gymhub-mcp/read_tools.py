@@ -13,7 +13,14 @@ from urllib.parse import quote
 import backend_client
 from exercise_resolution import resolve_exercise
 from set_fields import SET_FIELDS
-from tool_helpers import bounded_days, days_cutoff_str, duration_min_from_workout, group_sets
+from tool_helpers import (
+    bounded_days,
+    days_cutoff_str,
+    done_only,
+    duration_min_from_workout,
+    group_sets,
+    session_status,
+)
 
 # The catalog and insight tools live in their own modules; they are re-exported here so that
 # ``read_tools`` stays the one place the server and the tests import every read tool from.
@@ -48,8 +55,14 @@ def get_workouts(args: dict) -> dict:
     if backend_client.is_error(data):
         return data
     workouts = data if isinstance(data, list) else []
+    # The limit counts each status on its own: a week of plans must not push the done sessions out.
+    seen = {"done": 0, "planned": 0}
     result = []
-    for w in workouts[:limit]:
+    for w in workouts:
+        status = session_status(w)
+        seen[status] += 1
+        if seen[status] > limit:
+            continue
         health = w.get("health_data") or {}
         health_dict = None
         if any(health.get(k) for k in ("calories", "heart_rate_avg", "duration_ms", "distance_km")):
@@ -65,6 +78,7 @@ def get_workouts(args: dict) -> dict:
         result.append({
             "id": w.get("id"),
             "title": w.get("title"),
+            "status": status,
             "date": start_str[:16].replace("T", " ") if start_str else "",
             "duration_min": duration_min_from_workout(w),
             "exercises": group_sets(w),
@@ -271,8 +285,9 @@ def get_workout_count_in_period(args: dict) -> dict:
     data = backend_client.get("/workouts", {"start_date": start_iso, "end_date": end_iso})
     if backend_client.is_error(data):
         return data
-    count = len(data) if isinstance(data, list) else 0
-    return {"count": count, "start_date": start_date, "end_date": end_date}
+    total = len(data) if isinstance(data, list) else 0
+    count = len(done_only(data))
+    return {"count": count, "planned_count": total - count, "start_date": start_date, "end_date": end_date}
 
 
 def get_workouts_in_period(args: dict) -> list | dict:
@@ -292,6 +307,7 @@ def get_workouts_in_period(args: dict) -> list | dict:
         result.append({
             "id": w.get("id"),
             "title": w.get("title"),
+            "status": session_status(w),
             "date": start_str[:10] if start_str else "",
             "start_time": start_str,
             "end_time": w.get("end_time", ""),
@@ -418,6 +434,7 @@ def get_workout_detail(args: dict) -> dict:
     return {
         "id": w.get("id"),
         "title": w.get("title"),
+        "status": session_status(w),
         "date": start[:16].replace("T", " ") if start else "",
         "duration_min": duration_min_from_workout(w),
         "exercises": group_sets(w),

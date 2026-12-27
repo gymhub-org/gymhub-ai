@@ -13,7 +13,7 @@ gymhub-mcp/   MCP server — GymHub tools exposed to the AI
 
 - **`backend_transport.py`** — sends a request to the backend for both processes, following only a same-origin GET redirect so the user's token never leaves the backend's host. Authentication and error handling stay in each `backend_client.py`.
 
-- **`workout_state.py`** — `was_done(workout)`, used by the recent workouts of the prompt and by the "last workout" card: a completed set, a set from before sets had reps, duration or distance (never ticked, but real history), or health data. A session that was only planned is none of these.
+- **`workout_state.py`** — `was_done(workout)`, used by the recent workouts of the prompt, the summary card and the MCP tools that read workouts (lists and detail mark each one `done` or `planned`, the count separates them and the analyses use done sessions only): a completed set, a set from before sets had reps, duration or distance (never ticked, but real history), or health data. A session that was only planned is none of these.
 
 ## AI Server (`ai-server/`)
 

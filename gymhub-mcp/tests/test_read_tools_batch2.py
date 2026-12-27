@@ -97,7 +97,7 @@ def test_get_workouts_error(fake):
 # ---------------------------------------------------------------------------
 
 def test_workout_count_returns_count(fake):
-    fake.set("/workouts", [_workout(), _workout(id_="w-2")])
+    fake.set("/workouts", [_workout(sets=[_set()]), _workout(id_="w-2", sets=[_set()])])
     out = read_tools.get_workout_count_in_period(
         {"start_date": "2026-06-01", "end_date": "2026-06-30"}
     )

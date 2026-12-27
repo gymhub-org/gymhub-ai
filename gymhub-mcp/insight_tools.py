@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import backend_client
 from exercise_resolution import label, resolve_exercise
-from tool_helpers import days_cutoff_str, duration_min_from_workout, volume_from_workouts
+from tool_helpers import days_cutoff_str, done_only, duration_min_from_workout, volume_from_workouts
 
 
 # ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ def analyze_performance_correlation(args: dict) -> dict:
             data = backend_client.get("/workouts", {"start_date": cutoff_dt.isoformat()})
             if backend_client.is_error(data) or not isinstance(data, list):
                 return series
-            for w in data:
+            for w in done_only(data):
                 date = str(w.get("start_time", ""))[:10]
                 if not date or date < cutoff:
                     continue
@@ -235,7 +235,7 @@ def suggest_recovery_protocol(args: dict) -> dict:
     # The backend lists workouts newest first, but sort anyway so the three most
     # recent ones are used whatever the response order is.
     workouts = sorted(
-        workouts_data if isinstance(workouts_data, list) else [],
+        done_only(workouts_data),
         key=lambda w: str(w.get("start_time", "")),
         reverse=True,
     )[:3]
@@ -370,8 +370,8 @@ def get_overtraining_risk_assessment(args: dict) -> dict:
     recent_data = backend_client.get("/workouts", {"start_date": mid.isoformat()})
     prev_data = backend_client.get("/workouts", {"start_date": cutoff.isoformat(), "end_date": mid.isoformat()})
 
-    recent_workouts = recent_data if isinstance(recent_data, list) else []
-    prev_workouts = prev_data if isinstance(prev_data, list) else []
+    recent_workouts = done_only(recent_data)
+    prev_workouts = done_only(prev_data)
 
     recent_volume = volume_from_workouts(recent_workouts)
     previous_volume = volume_from_workouts(prev_workouts)

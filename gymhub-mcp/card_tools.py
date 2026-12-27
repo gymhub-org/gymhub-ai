@@ -306,6 +306,8 @@ def show_workout_summary(args: dict) -> dict:
         return {"error": "Give a workout_id, or last: true for the last workout."}
     if backend_client.is_error(workout):
         return workout
+    if not was_done(workout):
+        return {"error": "That session is planned and was not done: there is nothing to summarise."}
     lifts = backend_client.get("/analytics/max-lifts")
     if backend_client.is_error(lifts):
         return lifts

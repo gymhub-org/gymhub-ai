@@ -1,7 +1,14 @@
 """Helpers shared by the read tools: day windows, set parsing and grouping of a workout."""
 
 import re
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+# ``workout_state`` is shared with the other process.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "shared"))
+
+from workout_state import was_done  # noqa: E402
 
 
 def days_cutoff_str(days: int) -> str:
@@ -19,6 +26,16 @@ def bounded_days(args: dict, default: int) -> int:
     except (TypeError, ValueError):
         days = default
     return max(1, min(days, MAX_DAYS))
+
+
+def session_status(w: dict) -> str:
+    """``done``, or ``planned`` for a session that was not done (still to come, or missed)."""
+    return "done" if was_done(w) else "planned"
+
+
+def done_only(data) -> list:
+    """The sessions of a ``GET /workouts`` answer that were done; ``[]`` for an error envelope."""
+    return [w for w in data if was_done(w)] if isinstance(data, list) else []
 
 
 def parse_exercise_value(value_str: str) -> float:
