@@ -26,6 +26,8 @@ def system_prompt(
     """The prompt is written in English; the language of the answer is the user's (``locale``)."""
     language = locale if locale in SUPPORTED_LOCALES else "en"
     today = datetime.now(timezone.utc).strftime("%A, %Y-%m-%d")
+    who = name or "the user"
+    unnamed_rule = "" if name else "- You do not know the user's name: greet them without one.\n"
     memory_text = ""
     if memories:
         # Skip malformed memories: one bad row must not abort the whole stream.
@@ -33,7 +35,7 @@ def system_prompt(
             f"- {m['key']}: {m['value']}" for m in memories if m.get("key") and m.get("value")
         )
         if lines:
-            memory_text = f"\n\nRemembered information about {name}:\n{lines}"
+            memory_text = f"\n\nRemembered information about {who}:\n{lines}"
 
     workouts_text = ""
     if recent_workouts:
@@ -88,7 +90,7 @@ def system_prompt(
         memory_rule = ""
 
     return (
-        f"You are GymChat, {name}'s personal fitness assistant. Today is {today}.\n\n"
+        f"You are GymChat, {who}'s personal fitness assistant. Today is {today}.\n\n"
         "You are a demanding but fair fitness coach — you use data to motivate and correct. "
         "You speak directly and without detours. Your answers are short and concrete, "
         "longer only when the data justifies it. "
@@ -96,7 +98,8 @@ def system_prompt(
         + access_text +
         "Use the available functions to give answers based on real data.\n\n"
         "Rules:\n"
-        + language_rule +
+        + language_rule
+        + unnamed_rule +
         "- Cite concrete dates and periods when giving data.\n"
         "- Be concise and direct.\n"
         "- If the user asks you to create or change data, confirm first when there is ambiguity.\n"

@@ -19,6 +19,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 @dataclass
 class AuthUser:
     id: str
+    # Empty when the profile has none: the ``sub`` of the token is an account id, not a name.
     name: str
     token: str
     is_root: bool = False
@@ -31,8 +32,7 @@ async def get_current_user(request: Request, token: str = Depends(oauth2_scheme)
     # Decode locally to reject malformed/expired tokens fast…
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        if not email:
+        if not payload.get("sub"):
             raise ApiError(401, "AUTH_INVALID_TOKEN", lang)
     except JWTError:
         raise ApiError(401, "AUTH_INVALID_TOKEN", lang)
@@ -51,7 +51,7 @@ async def get_current_user(request: Request, token: str = Depends(oauth2_scheme)
 
     return AuthUser(
         id=me["id"],
-        name=me.get("name") or email,
+        name=(me.get("name") or "").strip(),
         token=token,
         is_root=bool(me.get("is_root")),
         locale=me.get("locale") if me.get("locale") in ("es", "en") else None,
