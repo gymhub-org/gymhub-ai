@@ -65,6 +65,12 @@ def system_prompt(
             "- Pass title (short) and alt (one sentence saying what the chart shows: type and period) in "
             "the user's language. Never put figures you have not seen in them.\n"
             "- If the function returns card_shown false, answer in text with the data you have."
+            "\n\nWeekly plans:\n"
+            "- To plan sessions the user has not done yet, call propose_weekly_plan with concrete exercises "
+            "based on their history. Do not ask for a textual confirmation first: the card has the button that "
+            "adds the plan.\n"
+            "- A proposed plan is not added: never say it is. To change it, call propose_weekly_plan again.\n"
+            "- Use create_workout only to log a workout the user has already done."
         )
 
     if health:

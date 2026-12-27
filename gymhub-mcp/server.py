@@ -1,4 +1,4 @@
-"""GymHub MCP Server — exposes 39 tools (31 read + 8 write) over stdio."""
+"""GymHub MCP Server — exposes 40 tools (32 read + 8 write) over stdio."""
 
 from typing import Optional
 
@@ -34,6 +34,22 @@ def show_chart(chart_id: str, days: int = 90, title: Optional[str] = None, alt: 
     Los números salen del backend, nunca de ti. Devuelve un resumen con los datos clave para comentarlo.
     """
     return card_tools.show_chart({"chart_id": chart_id, "days": days, "title": title, "alt": alt})
+
+
+@mcp.tool()
+def propose_weekly_plan(title: str, start_date: str, days: list[dict], notes: Optional[str] = None) -> dict:
+    """Propone al usuario un plan semanal como tarjeta en el chat. No escribe nada: lo añade él con el botón.
+
+    title: nombre del plan, en el idioma del usuario.
+    start_date: el lunes de la semana, YYYY-MM-DD.
+    days: de 1 a 7 sesiones {weekday (0 = lunes … 6 = domingo), start_time "HH:MM", duration_min, title,
+    exercises: [{exercise_name (nombre exacto del catálogo), sets: [{reps, weight_kg, duration_s, distance_m}]}]}.
+    Máximo 12 ejercicios por sesión y 10 series por ejercicio; cada serie, los campos de su tipo de ejercicio.
+    notes: indicaciones generales, opcional.
+    """
+    return card_tools.propose_weekly_plan(
+        {"title": title, "start_date": start_date, "days": days, "notes": notes}
+    )
 
 
 # ---------------------------------------------------------------------------

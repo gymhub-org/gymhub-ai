@@ -17,7 +17,8 @@ NON_HEALTH_TOOLS = frozenset({
     "get_exercise_prs", "get_muscle_balance", "get_my_exercise_requests", "get_pending_cardio",
     "get_session_durations", "get_volume_trend", "get_weight_progress", "get_workout_count_in_period",
     "get_workout_detail", "get_workout_frequency", "get_workouts", "get_workouts_in_period",
-    "list_exercises", "list_muscles", "predict_performance_trend", "request_exercise", "search_exercises",
+    "list_exercises", "list_muscles", "predict_performance_trend", "propose_weekly_plan", "request_exercise",
+    "search_exercises",
     "show_chart", "sync_pending_cardio",
 })
 
