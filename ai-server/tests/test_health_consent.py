@@ -131,5 +131,5 @@ def test_consents_that_cannot_be_read_count_as_not_granted(monkeypatch, answer):
 
 def test_every_allow_listed_tool_exists_in_the_mcp_server():
     source = (Path(__file__).parents[2] / "gymhub-mcp" / "server.py").read_text()
-    registered = set(re.findall(r"@mcp\.tool\(\)\ndef (\w+)", source))
+    registered = set(re.findall(r"@_tool\(\w+\)\ndef (\w+)", source))
     assert health_consent.NON_HEALTH_TOOLS <= registered

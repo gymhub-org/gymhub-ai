@@ -34,14 +34,15 @@ def _tools():
 
 
 def _wrapper_targets() -> dict[str, tuple[str, str]]:
-    """wrapper name -> (module, function) it forwards to, read from server.py."""
+    """tool name -> (module, function) that serves it, read from the ``@_tool(module)`` declarations."""
     targets = {}
     for node in ast.parse((ROOT / "server.py").read_text()).body:
-        if isinstance(node, ast.FunctionDef) and node.decorator_list:
-            calls = [n for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-                     and isinstance(n.func.value, ast.Name) and n.func.value.id in MODULES]
-            assert len(calls) == 1, f"{node.name} must forward to exactly one tool function"
-            targets[node.name] = (calls[0].func.value.id, calls[0].func.attr)
+        if not isinstance(node, ast.FunctionDef) or node.name == "_tool":
+            continue
+        (decorator,) = node.decorator_list
+        assert isinstance(decorator, ast.Call) and decorator.func.id == "_tool", f"{node.name} is not a tool declaration"
+        assert len(node.body) == 1 and isinstance(node.body[0], ast.Expr), f"{node.name}: a declaration has no code"
+        targets[node.name] = (decorator.args[0].id, node.name)
     return targets
 
 
